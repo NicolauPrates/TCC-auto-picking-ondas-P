@@ -1,0 +1,35 @@
+# --- Dados brutos e derivados (grandes, reproduzíveis) ---------------------
+# dataset/ tem 49.213 CSVs; cache/ tem 469 MB. Ambos são a fonte original ou
+# reconstruíveis com build_cache(). Mantenha um backup próprio do dataset/ —
+# ele NÃO está versionado aqui.
+code/dataset/
+code/cache/
+
+# --- Pesos de modelo -------------------------------------------------------
+# 3–5 MB por execução. O que importa para o TCC (métricas, configuração,
+# histórico) fica em resumo.txt/json e nos CSVs, que SÃO versionados.
+*.keras
+*.h5
+
+# --- Figuras geradas -------------------------------------------------------
+# Regeneráveis a partir do notebook. Se quiser congelar as figuras finais da
+# versão entregue, remova estas duas linhas antes do commit final.
+code/figures/
+code/runs/*/figuras/
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# --- Backups e temporários -------------------------------------------------
+*.BACKUP_*.ipynb
+*.tmp
+*~
+
+# --- Sistema ---------------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
