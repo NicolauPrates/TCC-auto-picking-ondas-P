@@ -1,0 +1,24 @@
+# TCC — Auto-picking de ondas P
+# Dependências com as versões EXATAS usadas no desenvolvimento (Python 3.12.3).
+#
+# Instalação:
+#   pip install -r requirements.txt
+#
+# Recomendado usar Anaconda (traz numpy, pandas e matplotlib já prontos);
+# nesse caso, muitas vezes basta instalar o TensorFlow.
+
+# --- Núcleo de deep learning ---
+# No Windows este é o pacote instalado (variante somente-CPU do TensorFlow).
+# Em Linux/Mac, se o pip não encontrar 'tensorflow-cpu', troque a linha por
+# 'tensorflow==2.18.1' — a versão é a mesma e os resultados numéricos batem.
+tensorflow-cpu==2.18.1
+keras==3.10.0
+
+# --- Manipulação de dados e gráficos ---
+numpy==1.26.4
+pandas==2.2.2
+matplotlib==3.9.1
+
+# --- Para abrir o notebook ---
+# Dispensável se for usar o VS Code ou o Jupyter que já vem com o Anaconda.
+notebook

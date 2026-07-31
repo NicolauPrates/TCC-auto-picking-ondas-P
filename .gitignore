@@ -12,10 +12,8 @@ code/cache/
 *.h5
 
 # --- Figuras geradas -------------------------------------------------------
-# Regeneráveis a partir do notebook. Se quiser congelar as figuras finais da
-# versão entregue, remova estas duas linhas antes do commit final.
-code/figures/
-code/runs/*/figuras/
+# VERSIONADAS de propósito: permitem que o coordenador veja as formas de onda e
+# os resultados direto no GitHub, sem precisar rodar nada. São ~14 MB no total.
 
 # --- Python ----------------------------------------------------------------
 __pycache__/
@@ -28,6 +26,9 @@ venv/
 *.BACKUP_*.ipynb
 *.tmp
 *~
+
+# --- Pacotes grandes (distribuídos via GitHub Release, não pelo git) --------
+*.zip
 
 # --- Sistema ---------------------------------------------------------------
 Thumbs.db
