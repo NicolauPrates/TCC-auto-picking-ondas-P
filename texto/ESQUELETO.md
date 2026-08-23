@@ -56,34 +56,71 @@ MAE e RMSE em µs; taxas de acerto a 0,5 / 1 / 2 µs. A escolha de reportar MAE
 Baselines calibrados **na validação**, nunca no teste — mesmo tratamento dado à
 rede. Uma variável por ablação, seed fixa.
 
-## 4. Resultados 🔶 (aguardando o treino de 60 epochs)
+## 4. Resultados ✅ (dois treinos de 60 epochs concluídos em 22 e 30/07/2026)
 
-### 4.1 Curvas de aprendizado 🔶
-- **Figura:** `03_curvas_aprendizado`
+### 4.1 Curvas de aprendizado ✅
+- **Figura:** `03_curvas_aprendizado` (em cada pasta de `runs/`)
+- O `EarlyStopping` encerrou os dois antes das 60 epochs — traço inteiro na 54
+  (melhor: 42), janela na 46 (melhor: 34). É o comportamento projetado, e vale
+  dizer isso no texto: reportar "60 epochs" seria incorreto.
 
-### 4.2 Desempenho no teste 🔶
+### 4.2 Desempenho no teste ✅ — 7.383 traços, idêntico para todos os métodos
+
+| método | MAE | MedAE | RMSE | viés | ≤1 µs |
+|---|---|---|---|---|---|
+| **CNN traço inteiro** | **0,862** | **0,315** | 3,040 | +0,043 | **82,1%** |
+| CNN janela [−30,60] | 0,917 | 0,371 | 3,246 | +0,090 | 79,5% |
+| Híbrido STA/LTA→AIC | 3,323 | 0,500 | 16,61 | +1,822 | 72,2% |
+| STA/LTA | 4,514 | 1,300 | 17,46 | +3,575 | 36,8% |
+| AIC (traço inteiro) | 57,89 | 61,40 | 65,21 | +57,50 | 8,9% |
+
 - **Figura:** `04_diagnostico_erro` (predito×manual, histograma, erro×posição)
 - **Figura:** `05_predicoes_amostra`, `06_melhores_predicoes`, `07_piores_predicoes`
+- **Fonte dos números:** `runs/*/resumo.txt` (gerado do próprio `dataclass`)
 
-### 4.3 Comparação com pickers clássicos ✅ (dados prontos)
+### 4.3 Comparação com pickers clássicos ✅
 - **Figura:** `09_comparacao_metodos`
 - **Tabela:** `runs/*/comparacao_metodos.csv`
 
-### 4.4 Ablação: janela de entrada 🔶
+### 4.4 Ablação: janela de entrada ✅
 - **Tabela:** `runs/_tabela_ablacao.csv`, preenchida automaticamente
+- **Resultado:** o traço inteiro vence, mas por pouco. No **mesmo subconjunto**
+  (7.371 traços dentro da janela, excluindo os 12 fora): **0,794 vs 0,833 µs** —
+  0,04 µs de vantagem, ~5%. Em **44,5%** dos traços a janela é melhor.
+- **O preço:** 3,15× mais tempo de treino (51,4 vs 16,3 s/epoch) e 84% mais
+  parâmetros (447.761 vs 242.961). O argumento custo-benefício favorece a janela.
+
+### 4.5 Teste externo em `dataset_2` ✅ — 16 traços de material novo
+- **Figuras:** `avaliacao_externa/dataset_2/figuras/E1_tracos_externos`,
+  `E2_tendencia_fisica`
+- **Resultado com ressalva** — ver a discussão em 5.
 
 ## 5. Discussão 🔶
 
 Argumentos já sustentados por número:
 
-- **O ganho da CNN é robustez, não precisão média.** Os clássicos têm MedAE
-  competitiva (0,5 µs no híbrido) mas RMSE de 16,6 µs — precisos quando funcionam,
-  catastróficos numa minoria. A CNN vence em ~44% dos traços, mas ganha ~5,9 µs
-  onde vence e perde ~1,3 µs onde perde. É a assimetria que justifica o método.
+- **O ganho da CNN é robustez, não precisão média.** ⭐ *o argumento central.*
+  Os clássicos têm MedAE competitiva (0,500 µs no híbrido) mas RMSE de 16,6 µs —
+  precisos quando funcionam, catastróficos numa minoria. Com os 60 epochs a CNN
+  de traço inteiro vence o híbrido em **69,2%** dos traços, **ganhando 3,92 µs
+  onde vence e perdendo 0,83 µs onde perde**. É essa assimetria que justifica o
+  método, e ela ficou muito mais forte com o treino completo (nos 2 epochs de
+  teste era 44% / 5,9 / 1,3).
 - **O viés do STA/LTA (+3,575 µs) é o atraso previsto pela teoria**, medido.
 - **A falha do AIC de traço inteiro é do método, não da implementação** —
-  verificado contra degrau puro de variância (erro zero).
-- **Custo × precisão da janela recortada:** 3× mais rápido, 46% menos parâmetros.
+  verificado contra degrau puro de variância (erro zero na amostra exata).
+- **Custo × precisão da janela recortada:** 3,15× mais rápido, 46% menos
+  parâmetros, por 5% de MAE. Ver 4.4.
+- **Generalização para material novo (`dataset_2`) — resultado honesto e com
+  ressalva.** Sem nenhuma correção de alinhamento a rede teve viés de
+  **−0,006 µs** e **não disparou no transiente elétrico em nenhum dos 16 traços**
+  (o transiente está em t≈0, vale 11× o ruído e é o pico global em 9 deles).
+  Ela localiza a chegada em material que nunca viu. **Porém**: um preditor
+  constante (19,22 µs) atinge MAE 0,189 µs contra 0,382 µs da CNN, e a rede não
+  reproduz a tendência tensão–velocidade (r = −0,39 contra −0,96 do rótulo
+  manual). A causa é o conjunto, não o modelo: a amplitude dos rótulos (0,71 µs)
+  é menor que a precisão do método (0,86 µs). **Reportar como "localiza, mas
+  este conjunto não permite avaliar precisão".**
 - ⬜ **Honestidade sobre o custo:** os clássicos rodam em segundos e sem
   treinamento; a CNN exigiu 49 mil rótulos manuais. Reconhecer isso fortalece o
   trabalho.
@@ -94,9 +131,17 @@ Argumentos já sustentados por número:
 
 ---
 
-## Pendências antes de escrever Resultados
+## Pendências
 
-1. Rodar 60 epochs com janela e sem janela.
-2. Preencher as lacunas de bibliografia (ver `referencias/FICHAMENTO.md`).
-3. Decidir a configuração final e justificar — inclusive se a escolha for pelo
-   traço inteiro.
+1. ✅ ~~Rodar 60 epochs com janela e sem janela.~~ Feito (22 e 30/07/2026).
+2. ⬜ **Decidir a configuração final e justificar.** O traço inteiro tem MAE
+   melhor (0,862 vs 0,917); a janela custa 3,15× menos. Qualquer das duas é
+   defensável — o que não pode faltar é a justificativa explícita.
+3. ⬜ **Ablação de normalização** — `peak` vs `std`. Nunca foi rodada de fato:
+   a execução rotulada `norm_std` usou `peak` (etiqueta digitada à mão que
+   divergiu da configuração; corrigido em 23/08/2026).
+4. ⬜ Preencher as lacunas de bibliografia (ver `referencias/FICHAMENTO.md`).
+   A mais importante para a discussão: a incerteza do picking manual.
+5. ⬜ Se quiser medir **precisão** em dados externos, seria preciso um conjunto
+   com chegadas espalhadas por dezenas de µs — os 16 traços de `dataset_2` estão
+   concentrados em 0,7 µs e não têm poder estatístico para isso.
