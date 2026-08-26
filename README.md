@@ -1,125 +1,133 @@
-# TCC — Auto-picking de ondas P com Deep Learning
+# P-Wave Auto-Picking with Deep Learning
 
-Trabalho de Conclusão de Curso em **Engenharia de Petróleo**.
+Undergraduate thesis in **Petroleum Engineering**.
 
-Uma rede neural convolucional (CNN 1-D) que marca automaticamente o tempo de
-chegada da onda compressional (onda P) em traços acústicos de laboratório,
-substituindo a marcação manual. O conjunto tem **49.213 traços** rotulados à mão,
-amostrados a 10 MHz.
+A convolutional neural network (1-D CNN) that automatically marks the arrival
+time of the compressional wave (P-wave) on laboratory acoustic traces, replacing
+manual marking. The dataset holds **49,213 hand-labelled traces**, sampled at
+10 MHz.
 
-O trabalho também compara a rede com três métodos clássicos de picking (STA/LTA,
-AIC e um híbrido), para medir o ganho real trazido pelo aprendizado profundo.
+The work also compares the network against three classical picking methods
+(STA/LTA, AIC and a hybrid), to measure the real gain brought by deep learning.
 
 ---
 
-## Estrutura das pastas
+## Folder structure
 
 ```
 TCC/
-  README.md              este arquivo
-  requirements.txt       versões exatas dos pacotes necessários
-  CLAUDE.md              documentação técnica completa (decisões e justificativas)
+  README.md              this file
+  requirements.txt       exact versions of the required packages
+  CLAUDE.md              full technical documentation (decisions and rationale)
 
-  code/                  todo o código e os dados
-    TCC_Training.ipynb   >>> PAINEL PRINCIPAL — roda tudo a partir daqui <<<
-    data_loader.py       prepara e carrega os dados em lotes (batches)
-    model.py             arquitetura da rede neural + função de perda + métricas
-    baselines.py         métodos clássicos de comparação (STA/LTA, AIC, híbrido)
-    run_logger.py        salva cada treino numa pasta própria, sem sobrescrever
-    Manual_pickings.csv  os rótulos (tempo de chegada marcado à mão)
-    dataset/             49.213 CSVs — baixe da aba "Releases" (ver abaixo)
-    cache/               gerado automaticamente na 1ª execução (não vem junto)
-    runs/                resultados de cada treino já realizado
+  code/                  all code and data
+    TCC_Training.ipynb   >>> MAIN CONTROL PANEL — run everything from here <<<
+    data_loader.py       prepares and loads the data in batches
+    model.py             neural network architecture + loss + metrics
+    baselines.py         classical comparison methods (STA/LTA, AIC, hybrid)
+    run_logger.py        stores each run in its own folder, never overwriting
+    external_data.py     reads and aligns external datasets
+    eval_external.py     generalization test on dataset_2
+    Manual_pickings.csv  the labels (hand-marked arrival times)
+    dataset/             49,213 CSVs — download from "Releases" (see below)
+    dataset_2/           16 external traces (different material)
+    cache/               generated automatically on the 1st run (not shipped)
+    runs/                results of every training run performed
+    external_evaluation/ results of the external test
 
-  referencias/           artigos (PDFs) e fichamentos
-  texto/                 rascunhos das seções do TCC
+  references/            papers (PDFs) and reading notes
+  text/                  drafts of the thesis sections
 ```
 
 ---
 
-## Para apenas LER os resultados (sem instalar nada)
+## Just READING the results (no installation)
 
-Cada treino realizado tem uma pasta em `code/runs/`. Dentro dela:
+Each training run has a folder under `code/runs/`. Inside it:
 
-- **`resumo.txt`** — em texto simples, toda a configuração e todos os resultados
-  daquele treino (número de epochs, com/sem janela, MAE, RMSE, comparação com os
-  métodos clássicos). **Comece por aqui.**
-- **`figuras/`** — todos os gráficos daquele treino, em PNG e PDF.
-- `comparacao_metodos.csv`, `test_predictions.csv` — tabelas de resultado.
+- **`summary.txt`** — in plain text, the whole configuration and all results of
+  that run (number of epochs, with/without window, MAE, RMSE, comparison against
+  the classical methods). **Start here.**
+- **`figures/`** — every plot of that run, in PNG and PDF.
+- `method_comparison.csv`, `test_predictions.csv` — result tables.
 
-O arquivo **`code/runs/_tabela_ablacao.csv`** reúne todos os treinos lado a lado —
-é a tabela comparativa geral.
+The file **`code/runs/_ablation_table.csv`** gathers every run side by side — it
+is the overall comparison table.
 
 ---
 
-## Para RODAR o projeto
+## RUNNING the project
 
-> **Antes de começar — baixe o dataset.** Os 49.213 arquivos de forma de onda
-> (2,84 GB) não ficam no repositório git. Baixe `dataset.zip` na aba
-> **Releases** deste projeto no GitHub e extraia dentro de `code/`, de modo a
-> obter a pasta `code/dataset/` com os CSVs. Sem isso o notebook não tem os
-> dados para ler. (As **figuras** já estão no repositório, então dá para ver as
-> formas de onda e os resultados sem baixar o dataset.)
+> **Before you start — download the dataset.** The 49,213 waveform files
+> (2.84 GB) are not kept in the git repository. Download `dataset.zip` from the
+> **Releases** tab of this project on GitHub and extract it inside `code/`, so
+> that you end up with a `code/dataset/` folder holding the CSVs. Without it the
+> notebook has no data to read. (The **figures** are already in the repository,
+> so you can look at the waveforms and the results without downloading the
+> dataset.)
 
-### 1. Instalar o Python e as dependências
+### 1. Install Python and the dependencies
 
-Requer **Python 3.12** com os pacotes listados em `requirements.txt`. A forma mais
-simples é instalar o **Anaconda** (https://www.anaconda.com/download), que já traz
-numpy, pandas e matplotlib. Depois, num terminal:
+Requires **Python 3.12** with the packages listed in `requirements.txt`. The
+simplest route is to install **Anaconda**
+(https://www.anaconda.com/download), which already ships numpy, pandas and
+matplotlib. Then, in a terminal:
 
 ```
 pip install -r requirements.txt
 ```
 
-### 2. Abrir o painel principal
+### 2. Open the main panel
 
-Abra `code/TCC_Training.ipynb` no **Jupyter** ou no **VS Code**.
+Open `code/TCC_Training.ipynb` in **Jupyter** or **VS Code**.
 
-### 3. Executar as células de cima para baixo
+### 3. Run the cells top to bottom
 
-- A **primeira célula** (bootstrap) localiza a pasta do projeto automaticamente —
-  não é preciso ajustar caminho nenhum.
-- A **primeira execução** converte os 49 mil CSVs num arquivo de cache. Isso leva
-  alguns minutos e **roda uma única vez**; os treinos seguintes reaproveitam o
-  cache.
-- Um treino completo (60 epochs) leva de **~15 min** (com janela de entrada) a
-  **~45 min** (traço inteiro) em um computador **sem placa de vídeo dedicada**.
+- The **first cell** (bootstrap) locates the project folder automatically — no
+  path needs adjusting.
+- The **first execution** converts the 49 thousand CSVs into a cache file. That
+  takes a few minutes and **runs only once**; later runs reuse the cache.
+- A full training run (60 epochs) takes from **~15 min** (with the input window)
+  to **~45 min** (whole trace) on a machine **without a dedicated graphics
+  card**.
 
-### 4. Onde os resultados aparecem
+### 4. Where the results appear
 
-Cada execução cria automaticamente uma nova pasta em `code/runs/`, identificada por
-data/hora e configuração. Nada é sobrescrito — dá para comparar quantos treinos
-quiser.
-
----
-
-## Problema comum no Windows
-
-Se ao rodar aparecer um erro dizendo que o **Python não foi encontrado** (ou uma
-janela da Microsoft Store abrir), é porque o comando `python` está apontando para
-um atalho quebrado do Windows. Use o caminho completo do interpretador do Anaconda.
-Exemplo (ajuste o nome de usuário):
-
-```
-& "C:\Users\SEU_USUARIO\anaconda3\python.exe" script.py
-```
-
-No Jupyter/VS Code isso não costuma acontecer, desde que o kernel selecionado seja
-o do Anaconda. O arquivo `CLAUDE.md` detalha esse e outros pontos técnicos.
+Each run automatically creates a new folder under `code/runs/`, identified by
+date/time and configuration. Nothing is overwritten — you can compare as many
+runs as you like.
 
 ---
 
-## Entendendo os números (leitura rápida)
+## Common problem on Windows
 
-Todas as métricas estão em **microssegundos (µs)** — o erro físico de marcação.
+If running produces an error saying **Python was not found** (or a Microsoft
+Store window opens), it is because the `python` command points to a broken
+Windows shortcut. Use the full path to the Anaconda interpreter. Example
+(adjust the user name):
 
-- **MAE** — erro médio absoluto. Quanto menor, melhor.
-- **RMSE** — parecido, mas penaliza mais os erros grandes; a diferença entre RMSE e
-  MAE indica quão pesada é a "cauda" de erros graves.
-- **MedAE** — a mediana do erro. Comparar com o MAE mostra o peso dos casos ruins.
-- **≤1 µs** — fração dos traços marcados com erro menor que 1 µs (na prática, o
-  quanto o método dispensa revisão manual).
+```
+& "C:\Users\YOUR_USER\anaconda3\python.exe" script.py
+```
 
-O argumento central do trabalho: os métodos clássicos são precisos *quando
-funcionam*, mas falham gravemente numa minoria de traços; o ganho da rede neural
-está em **não errar feio**, não em acertar melhor o caso fácil.
+Inside Jupyter/VS Code this usually does not happen, as long as the selected
+kernel is the Anaconda one. `CLAUDE.md` covers this and other technical points
+in detail.
+
+---
+
+## Understanding the numbers (quick guide)
+
+All metrics are in **microseconds (µs)** — the physical marking error.
+
+- **MAE** — mean absolute error. Lower is better.
+- **RMSE** — similar, but penalizes large errors more; the gap between RMSE and
+  MAE indicates how heavy the tail of severe errors is.
+- **MedAE** — the median error. Comparing it with the MAE shows the weight of
+  the bad cases.
+- **≤1 µs** — fraction of traces marked with an error below 1 µs (in practice,
+  how often the method avoids manual review).
+
+The central argument of the work: the classical methods are precise *when they
+work*, but fail badly on a minority of traces; the neural network's gain lies in
+**not failing badly**, not in doing better on the easy case.

@@ -1,44 +1,44 @@
 """
 baselines.py
 ============
-Pickers clássicos (não-neurais) de primeira chegada, para servir de linha de
-base na comparação com a CNN.
+Classical (non-neural) first-arrival pickers, to serve as a baseline for
+comparison against the CNN.
 
-Por que isso importa no TCC
----------------------------
-Reportar "a CNN alcançou MAE de X us" isolado não diz nada: o leitor não sabe se
-X é bom. A pergunta que a banca vai fazer é *"quanto disso a estatística
-clássica já resolvia?"*. Os dois métodos abaixo são os padrões da literatura de
-picking automático e rodam sem qualquer treinamento — eles quantificam o ganho
-real trazido pelo aprendizado profundo.
+Why this matters for the thesis
+-------------------------------
+Reporting "the CNN reached a MAE of X us" in isolation says nothing: the reader
+cannot tell whether X is good. The question the committee will ask is *"how much
+of that did classical statistics already solve?"*. The two methods below are the
+standards of the automatic-picking literature and run without any training —
+they quantify the real gain brought by deep learning.
 
-Métodos implementados
----------------------
+Implemented methods
+-------------------
 1. STA/LTA (Short-Term Average / Long-Term Average)
-   Razão entre a energia média em uma janela curta e em uma janela longa, ambas
-   terminando na amostra corrente. Quando a frente de onda chega, a janela curta
-   "enche" de energia antes da longa e a razão dispara. O pick é a primeira
-   amostra em que a razão cruza um limiar. É rápido e robusto, porém enviesado:
-   a razão só cruza o limiar DEPOIS que energia suficiente entrou na janela
-   curta, de modo que o pick tende a atrasar em relação ao onset verdadeiro.
+   Ratio between the mean energy in a short window and in a long window, both
+   ending at the current sample. When the wavefront arrives, the short window
+   "fills" with energy before the long one and the ratio spikes. The pick is the
+   first sample at which the ratio crosses a threshold. It is fast and robust,
+   but biased: the ratio only crosses the threshold AFTER enough energy has
+   entered the short window, so the pick tends to lag the true onset.
 
-2. AIC (Akaike Information Criterion, formulação de Maeda 1985)
-   Trata o traço como duas séries autorregressivas distintas — ruído antes da
-   chegada, sinal depois — e procura o ponto de divisão k que minimiza
+2. AIC (Akaike Information Criterion, Maeda 1985 formulation)
+   Treats the trace as two distinct autoregressive series — noise before the
+   arrival, signal after — and searches for the split point k that minimizes
 
        AIC(k) = k*log(var(x[:k])) + (n-k-1)*log(var(x[k:]))
 
-   Não usa limiar nem parâmetro de janela, e é preciso na localização do onset.
-   Em compensação é frágil se aplicado ao traço inteiro: qualquer transiente
-   anterior à onda P cria um mínimo global espúrio.
+   It uses neither a threshold nor a window parameter, and is precise at
+   localizing the onset. In exchange it is fragile when applied to the whole
+   trace: any transient before the P wave creates a spurious global minimum.
 
-3. HÍBRIDO STA/LTA -> AIC  (o baseline forte, e o padrão da prática)
-   Usa o STA/LTA para uma estimativa grosseira e robusta, depois refina com AIC
-   em uma janela estreita ao redor dela. Combina a robustez do primeiro com a
-   precisão do segundo, e é contra este que a CNN deve ser comparada.
+3. HYBRID STA/LTA -> AIC  (the strong baseline, and standard practice)
+   Uses STA/LTA for a coarse, robust estimate, then refines with AIC in a narrow
+   window around it. It combines the robustness of the former with the precision
+   of the latter, and it is this one that the CNN should be compared against.
 
-Todas as funções são vetorizadas sobre lotes (B, n) via somas cumulativas —
-custo O(n) por traço, viável para os ~7,4 mil traços do conjunto de teste.
+All functions are vectorized over batches (B, n) via cumulative sums — O(n) cost
+per trace, viable for the ~7.4k traces of the test set.
 """
 
 from __future__ import annotations
@@ -51,14 +51,14 @@ _EPS = 1e-12
 
 
 # --------------------------------------------------------------------------- #
-# Utilidades
+# Utilities
 # --------------------------------------------------------------------------- #
 def _trailing_mean(c: np.ndarray, length: int) -> np.ndarray:
-    """Média móvel causal (janela terminando em i) a partir de um cumsum.
+    """Causal moving average (window ending at i) from a cumsum.
 
-    `c` é o cumsum com zero à esquerda, shape (B, n+1). Retorna (B, n).
-    As primeiras `length-1` posições usam janela truncada (divisor menor),
-    o que evita descartar o início do traço.
+    `c` is the cumsum with a leading zero, shape (B, n+1). Returns (B, n).
+    The first `length-1` positions use a truncated window (smaller divisor),
+    which avoids discarding the start of the trace.
     """
     b, n1 = c.shape
     n = n1 - 1
@@ -76,7 +76,7 @@ def _as_2d(x: np.ndarray) -> tuple[np.ndarray, bool]:
 
 
 def idx_to_us(idx: np.ndarray, t0: float = T_START, dt: float = DT) -> np.ndarray:
-    """Converte índice de amostra para tempo absoluto em microssegundos."""
+    """Convert a sample index to absolute time in microseconds."""
     return t0 + np.asarray(idx, dtype=np.float64) * dt
 
 
@@ -89,12 +89,12 @@ def sta_lta_ratio(
     lta_us: float = 10.0,
     dt: float = DT,
 ) -> np.ndarray:
-    """Razão STA/LTA sobre a função característica de energia (x^2)."""
+    """STA/LTA ratio over the energy characteristic function (x^2)."""
     x2d, _ = _as_2d(x)
     n_sta = max(1, int(round(sta_us / dt)))
     n_lta = max(n_sta + 1, int(round(lta_us / dt)))
 
-    cf = x2d ** 2                                     # função característica
+    cf = x2d ** 2                                     # characteristic function
     c = np.concatenate([np.zeros((cf.shape[0], 1)), np.cumsum(cf, axis=1)], axis=1)
     sta = _trailing_mean(c, n_sta)
     lta = _trailing_mean(c, n_lta)
@@ -110,14 +110,14 @@ def sta_lta_pick(
     t0: float = T_START,
     guard_us: float = 2.0,
 ) -> np.ndarray:
-    """Pick por primeiro cruzamento do limiar. Retorna tempos em us.
+    """Pick by first threshold crossing. Returns times in us.
 
-    `guard_us` ignora o trecho inicial do traço, onde a LTA ainda não acumulou
-    estatística suficiente e a razão é numericamente instável.
+    `guard_us` ignores the initial stretch of the trace, where the LTA has not
+    yet accumulated enough statistics and the ratio is numerically unstable.
 
-    Se nenhuma amostra cruzar o limiar, cai para o argmax da razão — assim a
-    função sempre devolve um pick (uma comparação justa não pode simplesmente
-    omitir os casos difíceis).
+    If no sample crosses the threshold, it falls back to the argmax of the
+    ratio — this way the function always returns a pick (a fair comparison
+    cannot simply omit the hard cases).
     """
     x2d, was1d = _as_2d(x)
     r = sta_lta_ratio(x2d, sta_us, lta_us, dt)
@@ -128,8 +128,8 @@ def sta_lta_pick(
 
     over = r_masked > threshold
     any_over = over.any(axis=1)
-    first = np.argmax(over, axis=1)                   # primeiro True
-    fallback = np.argmax(r_masked, axis=1)            # sem cruzamento
+    first = np.argmax(over, axis=1)                   # first True
+    fallback = np.argmax(r_masked, axis=1)            # no crossing
     idx = np.where(any_over, first, fallback)
 
     out = idx_to_us(idx, t0, dt)
@@ -140,7 +140,7 @@ def sta_lta_pick(
 # 2. AIC
 # --------------------------------------------------------------------------- #
 def aic_curve(x: np.ndarray) -> np.ndarray:
-    """Curva AIC de Maeda, vetorizada. Bordas recebem +inf (nunca vencem)."""
+    """Maeda's AIC curve, vectorized. Edges receive +inf (never win)."""
     x2d, _ = _as_2d(x)
     b, n = x2d.shape
 
@@ -148,7 +148,7 @@ def aic_curve(x: np.ndarray) -> np.ndarray:
     s1 = np.concatenate([z, np.cumsum(x2d, axis=1)], axis=1)
     s2 = np.concatenate([z, np.cumsum(x2d ** 2, axis=1)], axis=1)
 
-    k = np.arange(1, n - 1, dtype=np.float64)          # divisões válidas
+    k = np.arange(1, n - 1, dtype=np.float64)          # valid split points
     n1 = k
     n2 = n - k
 
@@ -171,7 +171,7 @@ def aic_pick(
     dt: float = DT,
     t0: float = T_START,
 ) -> np.ndarray:
-    """AIC aplicado ao traço inteiro. Retorna tempos em us."""
+    """AIC applied to the whole trace. Returns times in us."""
     x2d, was1d = _as_2d(x)
     idx = np.argmin(aic_curve(x2d), axis=1)
     out = idx_to_us(idx, t0, dt)
@@ -179,7 +179,7 @@ def aic_pick(
 
 
 # --------------------------------------------------------------------------- #
-# 3. Híbrido STA/LTA -> AIC
+# 3. Hybrid STA/LTA -> AIC
 # --------------------------------------------------------------------------- #
 def hybrid_pick(
     x: np.ndarray,
@@ -191,12 +191,11 @@ def hybrid_pick(
     t0: float = T_START,
     guard_us: float = 2.0,
 ) -> np.ndarray:
-    """STA/LTA para localização grosseira + AIC para refino local.
+    """STA/LTA for coarse localization + AIC for local refinement.
 
-    `refine_us` é o semi-comprimento da janela de refino ao redor do pick
-    grosseiro. Precisa ser largo o bastante para conter o onset verdadeiro
-    (o STA/LTA atrasa), mas estreito o bastante para o AIC não ser atraído por
-    outros transientes.
+    `refine_us` is the half-length of the refinement window around the coarse
+    pick. It must be wide enough to contain the true onset (STA/LTA lags), but
+    narrow enough that AIC is not attracted by other transients.
     """
     x2d, was1d = _as_2d(x)
     b, n = x2d.shape
@@ -206,7 +205,7 @@ def hybrid_pick(
 
     half = max(2, int(round(refine_us / dt)))
     width = 2 * half
-    # janela de refino, deslocada para trás: o STA/LTA erra atrasando o pick
+    # refinement window, shifted backwards: STA/LTA errs by delaying the pick
     start = np.clip(coarse_idx - int(1.5 * half), 0, n - width)
 
     rows = np.arange(b)[:, None]
@@ -221,10 +220,10 @@ def hybrid_pick(
 
 
 # --------------------------------------------------------------------------- #
-# Métricas e tuning
+# Metrics and tuning
 # --------------------------------------------------------------------------- #
 def pick_metrics(y_pred: np.ndarray, y_true: np.ndarray) -> dict:
-    """Mesmas métricas usadas para a CNN, para comparação direta."""
+    """The same metrics used for the CNN, for a direct comparison."""
     err = np.asarray(y_pred, np.float64) - np.asarray(y_true, np.float64)
     a = np.abs(err)
     return {
@@ -250,11 +249,11 @@ def tune_sta_lta(
     objective: str = "mae_us",
     verbose: bool = True,
 ) -> tuple[dict, list]:
-    """Busca em grade dos parâmetros do STA/LTA.
+    """Grid search over the STA/LTA parameters.
 
-    IMPORTANTE: rode isto no conjunto de VALIDAÇÃO, nunca no de teste. Ajustar
-    os parâmetros do baseline no teste o favoreceria indevidamente e invalidaria
-    a comparação — o mesmo cuidado metodológico que se toma com a CNN.
+    IMPORTANT: run this on the VALIDATION set, never on the test set. Tuning the
+    baseline's parameters on the test set would unduly favour it and invalidate
+    the comparison — the same methodological care taken with the CNN.
     """
     results = []
     best = None
@@ -270,7 +269,7 @@ def tune_sta_lta(
                 if best is None or row[objective] < best[objective]:
                     best = row
     if verbose and best is not None:
-        print(f"  melhor STA/LTA: sta={best['sta_us']} lta={best['lta_us']} "
+        print(f"  best STA/LTA: sta={best['sta_us']} lta={best['lta_us']} "
               f"thr={best['threshold']} -> {objective}={best[objective]:.3f}")
     return best, results
 
@@ -287,7 +286,7 @@ def tune_hybrid(
     objective: str = "mae_us",
     verbose: bool = True,
 ) -> tuple[dict, list]:
-    """Ajusta apenas a largura da janela de refino do AIC (na validação)."""
+    """Tune only the width of the AIC refinement window (on validation)."""
     results, best = [], None
     for r in refine_grid:
         p = hybrid_pick(x, sta_us, lta_us, threshold, r, dt, t0)
@@ -297,6 +296,6 @@ def tune_hybrid(
         if best is None or row[objective] < best[objective]:
             best = row
     if verbose and best is not None:
-        print(f"  melhor refino AIC: refine_us={best['refine_us']} -> "
+        print(f"  best AIC refinement: refine_us={best['refine_us']} -> "
               f"{objective}={best[objective]:.3f}")
     return best, results

@@ -1,99 +1,101 @@
 """
 model.py
 ========
-Arquitetura CNN 1-D para regressão do tempo de chegada da onda P (auto-picking)
-em traços acústicos amostrados a 10 MHz.
+1-D CNN architecture for regressing the P-wave arrival time (auto-picking) on
+acoustic traces sampled at 10 MHz.
 
 --------------------------------------------------------------------------------
-1. POR QUE UMA CNN 1-D (E NÃO UMA MLP OU UMA RNN)
+1. WHY A 1-D CNN (AND NOT AN MLP OR AN RNN)
 --------------------------------------------------------------------------------
-A assinatura da primeira chegada é um padrão LOCAL e ESTACIONÁRIO: uma transição
-abrupta de um regime de ruído de baixa amplitude para um wavelet coerente. Esse
-padrão é o mesmo independentemente de onde ocorre no traço. Convoluções 1-D com
-pesos compartilhados são o viés indutivo exato para isso — a rede aprende UM
-detector de onset e o desliza por todo o traço, em vez de aprender um detector
-independente para cada uma das 2500 posições (o que uma MLP faria, com um custo
-de parâmetros absurdo e sem generalizar para picks em posições pouco vistas).
+The first-arrival signature is a LOCAL and STATIONARY pattern: an abrupt
+transition from a low-amplitude noise regime to a coherent wavelet. That pattern
+is the same regardless of where it occurs in the trace. 1-D convolutions with
+shared weights are exactly the right inductive bias for this — the network
+learns ONE onset detector and slides it across the whole trace, instead of
+learning an independent detector for each of the 2500 positions (which is what
+an MLP would do, at an absurd parameter cost and without generalizing to picks
+at rarely-seen positions).
 
-RNN/LSTM foram descartadas: 2500 passos de tempo tornam o backprop sequencial
-lento, e não há dependência de longo alcance real a modelar — o onset é decidido
-por uma vizinhança de poucos microssegundos.
-
---------------------------------------------------------------------------------
-2. A DECISÃO MAIS IMPORTANTE: NÃO USAR GLOBAL AVERAGE POOLING
---------------------------------------------------------------------------------
-A receita padrão de CNNs de classificação termina em GlobalAveragePooling, que é
-deliberadamente INVARIANTE À TRANSLAÇÃO ("existe um gato na imagem?"). Aqui a
-pergunta é o oposto: "EM QUE INSTANTE está o onset?" — uma tarefa de
-LOCALIZAÇÃO, que exige EQUIvariância, não INvariância. Um GAP colapsaria o eixo
-temporal e destruiria justamente a informação que queremos regredir.
-
-Por isso o encoder preserva o eixo temporal até o fim e o head usa Flatten: cada
-unidade do vetor achatado está ancorada a uma posição temporal específica, e a
-camada densa aprende a ler essa "linha do tempo de ativações". O bottleneck 1x1
-antes do Flatten mantém esse vetor (e a contagem de parâmetros) sob controle.
+RNN/LSTM were ruled out: 2500 time steps make sequential backprop slow, and
+there is no real long-range dependency to model — the onset is decided by a
+neighbourhood a few microseconds wide.
 
 --------------------------------------------------------------------------------
-3. HIPERPARÂMETROS — JUSTIFICATIVA
+2. THE MOST IMPORTANT DECISION: NO GLOBAL AVERAGE POOLING
 --------------------------------------------------------------------------------
-* Kernels decrescentes (9 -> 7 -> 5 -> 3)
-  Em 10 MHz, um wavelet ultrassônico de ~0.5-1 MHz tem período de 10-20
-  amostras. Um kernel de 9 amostras (0.9 us) na primeira camada cobre cerca de
-  meio ciclo — o suficiente para resolver o primeiro semi-ciclo, que é o que
-  define o onset, sem borrá-lo. Camadas profundas operam sobre um sinal já
-  decimado, onde cada amostra representa mais tempo físico; kernels pequenos ali
-  já cobrem um campo receptivo amplo, então aumentá-los só gastaria parâmetros.
+The standard classification-CNN recipe ends in GlobalAveragePooling, which is
+deliberately TRANSLATION-INVARIANT ("is there a cat in the image?"). Here the
+question is the opposite: "AT WHAT INSTANT is the onset?" — a LOCALIZATION task,
+which requires EQUIvariance, not INvariance. A GAP would collapse the time axis
+and destroy precisely the information we want to regress.
 
-* Filtros crescentes (16 -> 32 -> 64 -> 128)
-  Compensa a redução da resolução temporal com aumento da resolução de
-  "vocabulário": poucas primitivas de baixo nível (bordas, semi-ciclos) na
-  entrada, muitas combinações abstratas (formas de wavelet, contrastes
-  ruído/sinal) no topo. Regra prática de dobrar os canais a cada decimação
-  mantendo o custo por camada aproximadamente constante.
+That is why the encoder preserves the time axis all the way through and the head
+uses Flatten: each unit of the flattened vector is anchored to a specific time
+position, and the dense layer learns to read that "timeline of activations". The
+1x1 bottleneck before the Flatten keeps that vector (and the parameter count)
+under control.
 
-* Dois Conv por bloco antes do pooling
-  Dois kernels 9 empilhados dão campo receptivo de 17 amostras com menos
-  parâmetros e uma não-linearidade a mais do que um único kernel 17 (argumento
-  clássico do VGG). Mais capacidade de discriminação por parâmetro gasto.
+--------------------------------------------------------------------------------
+3. HYPERPARAMETERS — RATIONALE
+--------------------------------------------------------------------------------
+* Decreasing kernels (9 -> 7 -> 5 -> 3)
+  At 10 MHz, a ~0.5-1 MHz ultrasonic wavelet has a period of 10-20 samples. A
+  9-sample kernel (0.9 us) in the first layer covers about half a cycle — enough
+  to resolve the first half-cycle, which is what defines the onset, without
+  blurring it. Deeper layers operate on an already decimated signal, where each
+  sample represents more physical time; small kernels there already cover a wide
+  receptive field, so enlarging them would only spend parameters.
 
-* MaxPooling (e não convolução com stride)
-  O max é literalmente um detector de energia local: "o padrão de onset apareceu
-  em algum ponto desta janela?". Isso espelha o que os pickers clássicos
-  (STA/LTA, Akaike/AIC) computam — razões de energia em janelas deslizantes.
-  Decimação total de 64x: a saída final tem 39 posições, cada uma cobrindo
-  6.4 us. Isso NÃO limita a precisão a 6.4 us: a posição sub-bin fica codificada
-  no padrão de ativação através dos 64 canais, e a camada densa a decodifica —
-  é o mesmo mecanismo pelo qual detectores de objetos regridem caixas com
-  precisão sub-célula.
+* Increasing filters (16 -> 32 -> 64 -> 128)
+  Compensates the loss of temporal resolution with an increase in "vocabulary"
+  resolution: few low-level primitives (edges, half-cycles) at the input, many
+  abstract combinations (wavelet shapes, noise/signal contrasts) at the top. The
+  rule of thumb of doubling channels at every decimation keeps the per-layer
+  cost roughly constant.
+
+* Two Conv layers per block before pooling
+  Two stacked 9-kernels give a 17-sample receptive field with fewer parameters
+  and one extra non-linearity compared with a single 17-kernel (the classic VGG
+  argument). More discriminative capacity per parameter spent.
+
+* MaxPooling (rather than strided convolution)
+  The max is literally a local energy detector: "did the onset pattern appear
+  anywhere in this window?". That mirrors what classical pickers (STA/LTA,
+  Akaike/AIC) compute — energy ratios over sliding windows. Total decimation of
+  64x: the final output has 39 positions, each spanning 6.4 us. This does NOT
+  limit precision to 6.4 us: the sub-bin position is encoded in the activation
+  pattern across the 64 channels, and the dense layer decodes it — the same
+  mechanism by which object detectors regress boxes with sub-cell precision.
 
 * ReLU
-  Além do custo baixo e da ausência de saturação de gradiente, a retificação de
-  meia-onda seguida de max-pooling é uma aproximação direta de um DETECTOR DE
-  ENVELOPE — exatamente a operação que um geofísico aplicaria à mão para
-  realçar a chegada de energia. O viés indutivo casa com o domínio.
+  Beyond its low cost and the absence of gradient saturation, half-wave
+  rectification followed by max-pooling is a direct approximation of an ENVELOPE
+  DETECTOR — exactly the operation a geophysicist would apply by hand to
+  highlight the arrival of energy. The inductive bias matches the domain.
 
-* BatchNormalization após o Conv e ANTES da ativação
-  Traços acústicos têm grande faixa dinâmica e SNR variável entre aquisições.
-  Mesmo com normalização por traço na entrada, as estatísticas das ativações
-  internas derivam entre camadas. A BN recentra/reescala cada mapa de ativação,
-  o que (i) permite learning rate maior sem divergir, (ii) reduz a sensibilidade
-  à inicialização e (iii) já fornece uma regularização estocástica leve, via
-  ruído das estatísticas de mini-batch. Como a BN aprende o termo de
-  deslocamento (beta), o `use_bias=False` nas convoluções evita um parâmetro
-  redundante.
+* BatchNormalization after the Conv and BEFORE the activation
+  Acoustic traces have a wide dynamic range and variable SNR across
+  acquisitions. Even with per-trace input normalization, internal activation
+  statistics drift between layers. BN recenters/rescales each activation map,
+  which (i) allows a larger learning rate without diverging, (ii) reduces
+  sensitivity to initialization and (iii) already provides mild stochastic
+  regularization through mini-batch statistic noise. Since BN learns the shift
+  term (beta), `use_bias=False` on the convolutions avoids a redundant
+  parameter.
 
-* Dropout SOMENTE no head denso (0.30 / 0.20), nunca nos blocos convolucionais
-  Dropout espacial em camadas de convolução apaga posições temporais inteiras,
-  o que em uma tarefa de LOCALIZAÇÃO equivale a apagar a evidência do onset —
-  costuma degradar a precisão. Nos blocos conv a regularização fica a cargo da
-  BN, do compartilhamento de pesos e da augmentação por deslocamento temporal.
-  O head denso é onde a maior parte dos parâmetros está concentrada (e portanto
-  onde o overfitting mora), então é lá que o dropout atua.
+* Dropout ONLY in the dense head (0.30 / 0.20), never in the convolutional blocks
+  Spatial dropout in convolutional layers erases whole time positions, which in
+  a LOCALIZATION task amounts to erasing the evidence of the onset — it usually
+  degrades precision. In the conv blocks, regularization is handled by BN, by
+  weight sharing and by the time-shift augmentation. The dense head is where
+  most of the parameters live (and therefore where overfitting lives), so that
+  is where dropout acts.
 
-* Saída: 1 neurônio, ativação LINEAR
-  Regressão de valor contínuo e sem limites rígidos. Qualquer saturação
-  (sigmoid/tanh) achataria os gradientes justamente na cauda da distribuição de
-  picks (que vai de -48.5 a +135.2 us) e enviesaria as previsões extremas.
+* Output: 1 neuron, LINEAR activation
+  Continuous-valued regression with no hard bounds. Any saturation
+  (sigmoid/tanh) would flatten the gradients precisely in the tail of the pick
+  distribution (which spans -48.5 to +135.2 us) and bias the extreme
+  predictions.
 """
 
 from __future__ import annotations
@@ -105,22 +107,22 @@ from data_loader import N_SAMPLES
 
 
 # --------------------------------------------------------------------------- #
-# Blocos
+# Blocks
 # --------------------------------------------------------------------------- #
 def _conv_block(x, filters: int, kernel_size: int, pool: int, name: str):
     """Conv -> BN -> ReLU  (x2)  ->  MaxPool.
 
-    `padding='same'` mantém o comprimento previsível ao longo da pilha, de modo
-    que a decimação total seja exatamente o produto dos pools — importante para
-    o cálculo do campo receptivo e do tamanho do head.
+    `padding='same'` keeps the length predictable along the stack, so that the
+    total decimation is exactly the product of the pools — important for
+    computing the receptive field and the head size.
     """
     for i in (1, 2):
         x = layers.Conv1D(
             filters,
             kernel_size,
             padding="same",
-            use_bias=False,          # redundante com o beta da BatchNorm
-            kernel_initializer="he_normal",   # pareado com ReLU
+            use_bias=False,          # redundant with BatchNorm's beta
+            kernel_initializer="he_normal",   # paired with ReLU
             name=f"{name}_conv{i}",
         )(x)
         x = layers.BatchNormalization(name=f"{name}_bn{i}")(x)
@@ -129,7 +131,7 @@ def _conv_block(x, filters: int, kernel_size: int, pool: int, name: str):
 
 
 # --------------------------------------------------------------------------- #
-# Modelo
+# Model
 # --------------------------------------------------------------------------- #
 def build_model(
     input_length: int = N_SAMPLES,
@@ -140,41 +142,42 @@ def build_model(
     bottleneck_filters: int = 64,
     name: str = "PPicker1D",
 ) -> keras.Model:
-    """Constrói a CNN 1-D de auto-picking.
+    """Build the 1-D auto-picking CNN.
 
     Parameters
     ----------
     input_length : int
-        Número de amostras por traço (2500 no dataset atual).
+        Number of samples per trace (2500 in the current dataset).
     width : float
-        Multiplicador global do número de filtros. Serve para estudo de ablação
-        (0.5 = modelo mais enxuto, 2.0 = mais capacidade) sem reescrever a
-        arquitetura.
+        Global multiplier for the number of filters. Useful for ablation studies
+        (0.5 = leaner model, 2.0 = more capacity) without rewriting the
+        architecture.
     dropout_conv_head, dropout_dense : float
-        Taxas de dropout no head. A primeira é maior porque atua sobre o vetor
-        achatado, de dimensionalidade muito superior.
+        Dropout rates in the head. The first is larger because it acts on the
+        flattened vector, of far higher dimensionality.
     bottleneck_filters : int
-        Convolução 1x1 aplicada antes do Flatten. Reduz a dimensão de canais
-        (128 -> 64) e, com isso, o tamanho do vetor achatado e o custo da camada
-        densa — pela metade — sem mexer na resolução temporal.
+        1x1 convolution applied before the Flatten. Reduces the channel
+        dimension (128 -> 64) and with it the size of the flattened vector and
+        the cost of the dense layer — by half — without touching temporal
+        resolution.
 
     Returns
     -------
     keras.Model
-        Modelo não compilado. Entrada (batch, input_length, 1); saída
-        (batch, 1) com o tempo de chegada em microssegundos.
+        Uncompiled model. Input (batch, input_length, 1); output (batch, 1) with
+        the arrival time in microseconds.
     """
     w = lambda f: max(8, int(round(f * width)))  # noqa: E731
 
     inp = layers.Input(shape=(input_length, 1), name="waveform")
 
-    # Encoder — decimação total 4*4*2*2 = 64x
+    # Encoder — total decimation 4*4*2*2 = 64x
     x = _conv_block(inp, w(16), 9, 4, "block1")   # 2500 -> 625
     x = _conv_block(x,   w(32), 7, 4, "block2")   #  625 -> 156
     x = _conv_block(x,   w(64), 5, 2, "block3")   #  156 ->  78
     x = _conv_block(x,   w(128), 3, 2, "block4")  #   78 ->  39
 
-    # Bottleneck de canais (1x1): comprime a profundidade, preserva o tempo
+    # Channel bottleneck (1x1): compresses depth, preserves time
     x = layers.Conv1D(
         w(bottleneck_filters), 1, padding="same", use_bias=False,
         kernel_initializer="he_normal", name="bottleneck_conv",
@@ -182,7 +185,7 @@ def build_model(
     x = layers.BatchNormalization(name="bottleneck_bn")(x)
     x = layers.Activation("relu", name="bottleneck_relu")(x)
 
-    # Head de LOCALIZAÇÃO — Flatten preserva a âncora temporal (ver docstring)
+    # LOCALIZATION head — Flatten preserves the temporal anchor (see docstring)
     x = layers.Flatten(name="flatten")(x)
     x = layers.Dropout(dropout_conv_head, name="drop1")(x)
     x = layers.Dense(dense_units, activation="relu",
@@ -194,29 +197,29 @@ def build_model(
 
 
 # --------------------------------------------------------------------------- #
-# Função de perda
+# Loss function
 # --------------------------------------------------------------------------- #
 @keras.saving.register_keras_serializable(package="tcc")
 class HuberUs(keras.losses.Loss):
-    """Huber loss com `delta` expresso em microssegundos.
+    """Huber loss with `delta` expressed in microseconds.
 
-    POR QUE NÃO USAR `keras.losses.Huber` DIRETAMENTE
-    -------------------------------------------------
-    Em Keras 3.10, `keras.losses.Huber.get_config()` devolve apenas
-    `{'name', 'reduction'}` — o parâmetro `delta` NÃO é serializado (ele fica
-    capturado dentro do wrapper da função). Consequência prática: ao recarregar
-    um checkpoint com `keras.models.load_model()`, o delta volta silenciosamente
-    para o padrão 1.0, e não para o 2.0 usado no treino. O modelo continua
-    funcionando e nenhum aviso é emitido — só o valor da `loss` reportada muda,
-    o que é fácil de não perceber e faria a métrica do TCC ficar inconsistente
-    entre a sessão de treino e a de avaliação.
+    WHY NOT USE `keras.losses.Huber` DIRECTLY
+    -----------------------------------------
+    In Keras 3.10, `keras.losses.Huber.get_config()` returns only
+    `{'name', 'reduction'}` — the `delta` parameter is NOT serialized (it is
+    captured inside the function wrapper). Practical consequence: when reloading
+    a checkpoint with `keras.models.load_model()`, delta silently reverts to the
+    default 1.0 instead of the 2.0 used during training. The model keeps working
+    and no warning is emitted — only the reported `loss` value changes, which is
+    easy to miss and would make the thesis metric inconsistent between the
+    training session and the evaluation session.
 
-    Esta implementação declara `delta` em `get_config()`, de modo que o
-    round-trip save/load preserva a definição da perda. Numericamente idêntica
-    à Huber canônica:
+    This implementation declares `delta` in `get_config()`, so the save/load
+    round-trip preserves the loss definition. Numerically identical to the
+    canonical Huber:
 
-        L(e) = 0.5 * e^2                    , se |e| <= delta
-        L(e) = delta * (|e| - 0.5 * delta)  , caso contrário
+        L(e) = 0.5 * e^2                    , if |e| <= delta
+        L(e) = delta * (|e| - 0.5 * delta)  , otherwise
     """
 
     def __init__(self, delta: float = 2.0, name: str = "huber_us", **kwargs):
@@ -238,17 +241,17 @@ class HuberUs(keras.losses.Loss):
 
 
 # --------------------------------------------------------------------------- #
-# Métricas de domínio
+# Domain metrics
 # --------------------------------------------------------------------------- #
 @keras.saving.register_keras_serializable(package="tcc")
 class PickAccuracy(keras.metrics.Metric):
-    """Fração de picks com erro absoluto abaixo de `tolerance_us`.
+    """Fraction of picks with absolute error below `tolerance_us`.
 
-    MAE sozinho esconde o comportamento da cauda: um MAE de 1.0 us pode vir de
-    "todos os traços erram 1 us" ou de "95% acertam em 0.2 us e 5% erram 15 us".
-    São diagnósticos completamente diferentes. Esta métrica responde a pergunta
-    que interessa na prática: em que fração dos traços o pick automático é
-    utilizável sem revisão manual?
+    MAE alone hides the behaviour of the tail: a MAE of 1.0 us may come from
+    "every trace is off by 1 us" or from "95% land within 0.2 us and 5% are off
+    by 15 us". Those are completely different diagnoses. This metric answers the
+    question that matters in practice: on what fraction of traces is the
+    automatic pick usable without manual review?
     """
 
     def __init__(self, tolerance_us: float = 1.0, name: str | None = None, **kwargs):
@@ -277,7 +280,7 @@ class PickAccuracy(keras.metrics.Metric):
 
 
 def default_metrics() -> list:
-    """MAE e RMSE em microssegundos + taxas de acerto a 0.5 / 1 / 2 us."""
+    """MAE and RMSE in microseconds + hit rates at 0.5 / 1 / 2 us."""
     return [
         keras.metrics.MeanAbsoluteError(name="mae_us"),
         keras.metrics.RootMeanSquaredError(name="rmse_us"),
@@ -293,37 +296,37 @@ def compile_model(
     huber_delta: float = 2.0,
     clipnorm: float = 1.0,
 ) -> keras.Model:
-    """Compila com Huber + Adam.
+    """Compile with Huber + Adam.
 
     LOSS — Huber(delta=2.0 us)
-        Os rótulos vêm de picking MANUAL sobre ~49k traços; erros grosseiros de
-        anotação são inevitáveis, e a distribuição é de cauda pesada (98% dos
-        picks estão em [-14, +14] us, mas há valores até +135 us). Sob MSE, o
-        gradiente cresce linearmente com o erro, de modo que um punhado de
-        outliers domina a atualização dos pesos e puxa o modelo para longe do
-        regime de precisão. A Huber é quadrática para |erro| < delta — mantendo
-        a sensibilidade fina sub-microssegundo, que é onde a tarefa realmente se
-        decide — e linear acima disso, limitando a influência de cada outlier.
-        Com o alvo em microssegundos, delta = 2.0 tem leitura física direta:
-        "acima de 2 us eu trato o exemplo como suspeito de erro de rotulagem".
-        (MAE puro seria robusto demais: gradiente de magnitude constante perto do
-        zero atrapalha a convergência fina.)
+        The labels come from MANUAL picking over ~49k traces; gross annotation
+        errors are inevitable, and the distribution is heavy-tailed (98% of the
+        picks lie in [-14, +14] us, but values reach +135 us). Under MSE the
+        gradient grows linearly with the error, so a handful of outliers
+        dominates the weight updates and pulls the model away from the precision
+        regime. Huber is quadratic for |error| < delta — keeping the fine
+        sub-microsecond sensitivity, which is where the task is actually decided
+        — and linear above that, bounding the influence of each outlier. With
+        the target in microseconds, delta = 2.0 has a direct physical reading:
+        "above 2 us I treat the example as suspect of a labelling error".
+        (Plain MAE would be too robust: a constant-magnitude gradient near zero
+        hinders fine convergence.)
 
-    OTIMIZADOR — Adam, lr=1e-3
-        As taxas de aprendizado por parâmetro do Adam lidam bem com o forte
-        desbalanceamento de escala de gradiente entre os blocos convolucionais
-        rasos e o head denso. 1e-3 é o padrão seguro com BatchNorm; o decaimento
-        fica a cargo do ReduceLROnPlateau (ver notebook), preferível a um
-        agendamento fixo por não exigir conhecer a duração do treino de antemão.
+    OPTIMIZER — Adam, lr=1e-3
+        Adam's per-parameter learning rates cope well with the strong gradient
+        scale imbalance between the shallow convolutional blocks and the dense
+        head. 1e-3 is the safe default with BatchNorm; decay is left to
+        ReduceLROnPlateau (see the notebook), preferable to a fixed schedule
+        because it does not require knowing the training duration in advance.
 
     clipnorm=1.0
-        Salvaguarda barata: um batch com um outlier extremo pode gerar um
-        gradiente enorme e desestabilizar as estatísticas da BN.
+        Cheap safeguard: a batch containing an extreme outlier can produce a
+        huge gradient and destabilize the BN statistics.
     """
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=learning_rate,
                                         clipnorm=clipnorm),
-        loss=HuberUs(delta=huber_delta),   # ver docstring de HuberUs
+        loss=HuberUs(delta=huber_delta),   # see the HuberUs docstring
         metrics=default_metrics(),
     )
     return model
@@ -332,4 +335,4 @@ def compile_model(
 if __name__ == "__main__":
     m = compile_model(build_model())
     m.summary()
-    print(f"\nTotal de parâmetros: {m.count_params():,}")
+    print(f"\nTotal parameters: {m.count_params():,}")

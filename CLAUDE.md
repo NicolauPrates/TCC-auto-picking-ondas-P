@@ -1,258 +1,275 @@
-# TCC — Auto-picking de ondas P com Deep Learning
+# Thesis — P-wave auto-picking with Deep Learning
 
-Trabalho de Conclusão de Curso em **Engenharia de Petróleo**. Objetivo: treinar uma
-CNN 1-D que marque automaticamente o tempo de chegada da onda compressional (onda P)
-em traços acústicos de laboratório, substituindo o picking manual.
+Undergraduate thesis in **Petroleum Engineering**. Goal: train a 1-D CNN that
+automatically marks the compressional-wave (P-wave) arrival time on laboratory
+acoustic traces, replacing manual picking.
 
 ---
 
-## Ambiente — leia antes de rodar qualquer coisa
+## Environment — read before running anything
 
-**O interpretador é `C:\Users\Pinguim\anaconda3\python.exe`.** Chamar `python` direto
-**falha**: o PATH resolve para o stub da Microsoft Store, que sai com erro pedindo
-instalação. O `conda` também não está no PATH (fica em
+**The interpreter is `C:\Users\Pinguim\anaconda3\python.exe`.** Calling `python`
+directly **fails**: PATH resolves to the Microsoft Store stub, which exits with
+an error asking for installation. `conda` is not on PATH either (it lives at
 `C:\Users\Pinguim\anaconda3\Scripts\conda.exe`).
 
 ```powershell
 & "C:\Users\Pinguim\anaconda3\python.exe" script.py
 ```
 
-Python 3.12.3 · TensorFlow 2.18.1 · Keras 3.10.0 · treino em CPU (sem GPU).
-Scripts fora de `code/` precisam de `sys.path.insert(0, r"C:\TCC\code")`.
+Python 3.12.3 · TensorFlow 2.18.1 · Keras 3.10.0 · CPU training (no GPU).
+Scripts outside `code/` need `sys.path.insert(0, r"C:\TCC\code")`.
 
-O **GitHub CLI** está em `C:\Program Files\GitHub CLI\gh.exe` e **não está no PATH**
-das shells de ferramenta — chame pelo caminho completo.
+The **GitHub CLI** is at `C:\Program Files\GitHub CLI\gh.exe` and is **not on
+PATH** in tool shells — call it by its full path.
 
 ---
 
-## Estrutura
+## Language convention
+
+**Everything in the repository is written in English** — code, comments,
+docstrings, figure labels, documentation, commit messages and run records.
+Only the live conversation with the user is in Portuguese.
+
+---
+
+## Structure
 
 ```
 C:\TCC\
-  CLAUDE.md              este arquivo
-  README.md              porta de entrada para quem chega de fora (coordenador)
-  requirements.txt       versões exatas dos pacotes
+  CLAUDE.md              this file
+  README.md              entry point for outsiders (the advisor)
+  requirements.txt       exact package versions
   code/
-    data_loader.py       pipeline (cache .npy + memmap + gerador + recorte)
-    model.py             arquitetura CNN 1-D + HuberUs + métricas
-    baselines.py         pickers clássicos (STA/LTA, AIC, híbrido)
-    run_logger.py        registro autodescritivo de cada execução
-    external_data.py     leitura/alinhamento de conjuntos externos
-    eval_externo.py      avaliação de generalização em dataset_2
-    TCC_Training.ipynb   painel principal
-    Manual_pickings.csv  rótulos do treino (49.213 linhas)
-    dataset/             49.213 CSVs                    [não versionado]
-    dataset_2/           16 CSVs externos + labels.csv  [versionado, 1,1 MB]
-    cache/               waveforms_f32.npy, 469 MB      [não versionado]
-    runs/                uma pasta por execução de treino
-    avaliacao_externa/   resultados do teste em dataset_2
-    figures/             figuras de nível de dataset
-    artifacts/           legado das execuções de 2 epochs (antes do run_logger)
-  referencias/
-    artigos/             PDFs
-    FICHAMENTO.md        resumo estruturado de cada artigo
-  texto/
-    ESQUELETO.md         mapa seção do TCC ↔ resultado já produzido
+    data_loader.py       pipeline (.npy cache + memmap + generator + cropping)
+    model.py             1-D CNN architecture + HuberUs + metrics
+    baselines.py         classical pickers (STA/LTA, AIC, hybrid)
+    run_logger.py        self-describing record of each run
+    external_data.py     reading/alignment of external datasets
+    eval_external.py     generalization evaluation on dataset_2
+    TCC_Training.ipynb   main control panel
+    Manual_pickings.csv  training labels (49,213 rows)
+    dataset/             49,213 CSVs                    [not versioned]
+    dataset_2/           16 external CSVs + labels.csv  [versioned, 1.1 MB]
+    cache/               waveforms_f32.npy, 469 MB      [not versioned]
+    runs/                one folder per training run
+    external_evaluation/ results of the dataset_2 test
+    figures/             dataset-level figures
+    artifacts/           legacy of the 2-epoch runs (before run_logger)
+  references/
+    papers/              PDFs
+    LITERATURE_NOTES.md  structured summary of each paper
+  text/
+    OUTLINE.md           map of thesis section <-> result already produced
 ```
 
 ---
 
-## Dados
+## Data
 
-### Treino — `dataset/`
+### Training — `dataset/`
 
 | | |
 |---|---|
-| Traços | 49.213 (IDs 1–49213, nenhum faltando, nenhum rótulo nulo) |
-| Amostras por traço | 2.500 |
-| Taxa de amostragem | 10 MHz (dt = 0,1 µs) |
-| Eixo de tempo | −50,0 a +199,9 µs |
-| Rótulo | tempo de chegada da P em µs, relativo ao *trigger* |
+| Traces | 49,213 (IDs 1-49213, none missing, no null labels) |
+| Samples per trace | 2,500 |
+| Sampling rate | 10 MHz (dt = 0.1 µs) |
+| Time axis | −50.0 to +199.9 µs |
+| Label | P arrival time in µs, relative to the *trigger* |
 
-Distribuição dos picks: mediana 1,4 µs; 98% em [−14, +14]; **cauda pesada** até
-+135,2 µs. É essa cauda que justifica a Huber no lugar da MSE.
+Pick distribution: median 1.4 µs; 98% within [−14, +14]; **heavy tail** out to
++135.2 µs. It is that tail which justifies Huber instead of MSE.
 
-⚠️ **O cabeçalho do CSV de rótulos tem um typo**: `"P-wave arrrival relative to
-trigger time (microsecond)"` — com três `r`. `data_loader._find_pick_column()`
-procura por substring justamente para tolerar isso.
+⚠️ **The labels CSV header contains a typo**: `"P-wave arrrival relative to
+trigger time (microsecond)"` — with three `r`. `data_loader._find_pick_column()`
+searches by substring precisely to tolerate it.
 
-### Externo — `dataset_2/`
+### External — `dataset_2/`
 
-16 traços de **material diferente** (alumínio 75 mm de calibração + rocha
-R01 sob tensão axial de 6 a 40 MPa). Formato **incompatível** com o treino,
-tratado por `external_data.py`:
+16 traces of **different material** (75 mm calibration aluminium + rock sample R01
+under axial stress from 6 to 40 MPa). Format **incompatible** with training,
+handled by `external_data.py`:
 
-| | treino | dataset_2 |
+| | training | dataset_2 |
 |---|---|---|
-| cabeçalho | 1 linha | 3 (nomes + unidades + branco) |
-| colunas | `Time (Microsecond)`, `Voltage (V)` | `Time`, `Channel A`, `Channel B` |
-| amostras | 2.500 | 2.006 |
-| eixo de tempo | −50,0 a 199,9 µs | ~0 a 200,45 µs |
-| dt | 0,1 µs | 0,1 µs (igual) |
+| header | 1 line | 3 (names + units + blank) |
+| columns | `Time (Microsecond)`, `Voltage (V)` | `Time`, `Channel A`, `Channel B` |
+| samples | 2,500 | 2,006 |
+| time axis | −50.0 to 199.9 µs | ~0 to 200.45 µs |
+| dt | 0.1 µs | 0.1 µs (same) |
 
-`Channel A` é o sinal, `Channel B` é o gatilho (~4,99 V constante) — verificado
-pelo salto de 19× no RMS após a chegada. O `pick_P_us` do `labels.csv` **inclui o
-atraso de sistema** (o t=0 é o pulso elétrico), então os picks ficam todos em
-~19 µs — percentil 99,4 da distribuição de treino.
-
----
-
-## Decisões de projeto e por quê
-
-As justificativas completas estão nas *docstrings* dos módulos — são material
-direto para a metodologia. Resumo do que já está decidido, para não relitigar:
-
-- **Sem Global Average Pooling.** Picking é *localização*; o GAP é invariante à
-  translação e apagaria justamente a informação de posição temporal que é a
-  resposta. O encoder preserva o eixo do tempo e o head usa `Flatten`.
-  **Consequência prática:** a rede é sensível à posição, então qualquer dado novo
-  precisa ser alinhado à grade temporal do treino antes da inferência.
-- **Kernels decrescentes 9→7→5→3**, casados com o período do wavelet a 10 MHz.
-- **MaxPooling** como detector de energia — análogo ao que o STA/LTA computa.
-- **Dropout só no head denso**, nunca nos blocos convolucionais.
-- **Loss `HuberUs(delta=2.0 µs)`** — quadrática abaixo de 2 µs, linear acima.
-- **Cache `.npy` + memmap.** A conversão roda uma vez (`build_cache()`, idempotente).
-- **Split determinístico** (seed 42, 70/15/15) embaralhado por ID.
-- **Baselines calibrados na validação**, nunca no teste — mesmo tratamento dado à
-  rede.
+`Channel A` is the signal, `Channel B` is the trigger (~4.99 V constant) —
+verified by the 19× RMS jump after the arrival. The `pick_P_us` in `labels.csv`
+**includes the system delay** (t=0 is the electrical pulse), so the picks all
+land around ~19 µs — the 99.4th percentile of the training distribution.
 
 ---
 
-## Armadilhas conhecidas (todas já custaram tempo uma vez)
+## Design decisions and why
 
-1. **Bug do Keras 3.10:** `keras.losses.Huber.get_config()` **não serializa o
-   `delta`** — ao recarregar um checkpoint ele volta silenciosamente para 1.0.
-   Por isso existe `HuberUs` em `model.py`. Não troque por `keras.losses.Huber`.
+The full rationale lives in the modules' *docstrings* — it is direct material
+for the methodology chapter. Summary of what is already settled, so it is not
+relitigated:
 
-2. **Alvo relativo com recorte de janela.** Com `crop_*` ativo, o gerador entrega
-   o alvo **relativo ao início da janela**. Use `test_ds.true_targets()` e
-   `to_absolute_us()`. Escrever `picks_all[test_idx]` dá erro constante de 30 µs,
-   silencioso, com as curvas ainda parecendo boas.
-
-3. **CWD do notebook.** No VS Code o kernel pode iniciar em `C:\TCC` e não em
-   `C:\TCC\code`. A primeira célula (bootstrap) corrige — precisa rodar antes de tudo.
-
-4. **Sobrescrita entre execuções.** Resolvido por `run_logger.py`: cada execução
-   grava em `runs/<data>__<etiqueta>/`. Não volte a escrever em caminhos fixos.
-
-5. **A etiqueta da pasta não é a configuração.** O campo `EXTRA` do notebook é
-   digitado à mão e já divergiu: um run rotulado `norm_std` rodou com `peak`
-   (corrigido em 23/08/2026). **Leia sempre o `resumo.json`**, que é gerado do
-   próprio `dataclass` e não tem como divergir. A ablação de normalização
-   **nunca foi rodada de fato**.
-
-6. **Comparar contra um preditor trivial antes de comemorar.** No teste externo,
-   uma constante bate a CNN (ver abaixo). Sempre que a amplitude dos rótulos for
-   pequena, calcule o MAE de "prever sempre a mediana" antes de reportar.
-
-7. **Preenchimento de região ausente com zeros cria onset falso.** Em dados sem
-   região pré-gatilho, preencher com zeros produz um degrau DC que a rede lê como
-   chegada: MAE 5,03 µs contra 0,38 µs preenchendo com ruído do próprio traço.
+- **No Global Average Pooling.** Picking is *localization*; GAP is
+  translation-invariant and would erase exactly the temporal position
+  information that is the answer. The encoder preserves the time axis and the
+  head uses `Flatten`.
+  **Practical consequence:** the network is position-sensitive, so any new data
+  must be aligned to the training time grid before inference.
+- **Decreasing kernels 9→7→5→3**, matched to the wavelet period at 10 MHz.
+- **MaxPooling** as an energy detector — analogous to what STA/LTA computes.
+- **Dropout only in the dense head**, never in the convolutional blocks.
+- **Loss `HuberUs(delta=2.0 µs)`** — quadratic below 2 µs, linear above.
+- **`.npy` cache + memmap.** The conversion runs once (`build_cache()`,
+  idempotent).
+- **Deterministic split** (seed 42, 70/15/15) shuffled by ID.
+- **Baselines calibrated on validation**, never on test — the same treatment
+  given to the network.
 
 ---
 
-## Convenções
+## Known pitfalls (each one cost time once)
 
-- **Tudo em português**, inclusive comentários, docstrings e rótulos de figura.
-- **Unidades sempre em µs**, nunca em amostras ou valores normalizados.
-- Figuras salvas em **PNG 300 dpi + PDF vetorial** via `save_fig()`.
-- Ablações: mude **uma** variável por vez e mantenha `seed=42`.
+1. **Keras 3.10 bug:** `keras.losses.Huber.get_config()` **does not serialize
+   `delta`** — on reloading a checkpoint it silently reverts to 1.0. That is why
+   `HuberUs` exists in `model.py`. Do not swap it for `keras.losses.Huber`.
+
+2. **Relative target with window cropping.** With `crop_*` active the generator
+   delivers the target **relative to the window start**. Use
+   `test_ds.true_targets()` and `to_absolute_us()`. Writing
+   `picks_all[test_idx]` gives a constant 30 µs error, silently, with the curves
+   still looking fine.
+
+3. **Notebook CWD.** In VS Code the kernel may start in `C:\TCC` rather than
+   `C:\TCC\code`. The first cell (bootstrap) fixes it — it must run before
+   anything else.
+
+4. **Overwriting between runs.** Solved by `run_logger.py`: each run writes to
+   `runs/<date>__<tag>/`. Do not go back to writing to fixed paths.
+
+5. **The folder tag is not the configuration.** The notebook's `EXTRA` field is
+   typed by hand and has already diverged: a run labelled `norm_std` actually
+   ran with `peak` (fixed on 2026-08-23). **Always read `summary.json`**, which
+   is generated from the `dataclass` itself and cannot diverge. The
+   normalization ablation **has never actually been run**.
+
+6. **Compare against a trivial predictor before celebrating.** In the external
+   test a constant beats the CNN (see below). Whenever the label range is
+   narrow, compute the MAE of "always predict the median" before reporting.
+
+7. **Filling a missing region with zeros creates a false onset.** On data with
+   no pre-trigger region, zero-filling produces a DC step that the network reads
+   as an arrival: MAE 5.03 µs against 0.38 µs when filling with noise taken from
+   the trace itself.
 
 ---
 
-## Estado atual (23/08/2026)
+## Conventions
 
-Pipeline completo e validado. **Os dois treinos de 60 epochs já foram rodados**
-(ambos com `normalization="peak"`; a diferença entre eles é só a janela).
+- **Everything in English**, including comments, docstrings and figure labels.
+- **Units always in µs**, never in samples or normalized values.
+- Figures saved as **PNG 300 dpi + vector PDF** via `save_fig()`.
+- Ablations: change **one** variable at a time and keep `seed=42`.
 
-### Resultados no conjunto de teste (7.383 traços, idêntico para todos)
+---
 
-| método | MAE | MedAE | RMSE | viés | ≤1 µs | ≤2 µs |
+## Current state (2026-08-23)
+
+Pipeline complete and validated. **Both 60-epoch runs have been executed** (both
+with `normalization="peak"`; the only difference between them is the window).
+
+### Test-set results (7,383 traces, identical for every method)
+
+| method | MAE | MedAE | RMSE | bias | ≤1 µs | ≤2 µs |
 |---|---|---|---|---|---|---|
-| **CNN traço inteiro** | **0,862** | **0,315** | 3,040 | +0,043 | **82,1%** | 91,3% |
-| CNN janela [−30,60] | 0,917 | 0,371 | 3,246 | +0,090 | 79,5% | 90,8% |
-| Híbrido STA/LTA→AIC | 3,323 | 0,500 | 16,61 | +1,822 | 72,2% | 84,3% |
-| STA/LTA | 4,514 | 1,300 | 17,46 | +3,575 | 36,8% | 66,2% |
-| AIC (traço inteiro) | 57,89 | 61,40 | 65,21 | +57,50 | 8,9% | 10,5% |
+| **CNN whole trace** | **0.862** | **0.315** | 3.040 | +0.043 | **82.1%** | 91.3% |
+| CNN window [−30,60] | 0.917 | 0.371 | 3.246 | +0.090 | 79.5% | 90.8% |
+| Hybrid STA/LTA→AIC | 3.323 | 0.500 | 16.61 | +1.822 | 72.2% | 84.3% |
+| STA/LTA | 4.514 | 1.300 | 17.46 | +3.575 | 36.8% | 66.2% |
+| AIC (whole trace) | 57.89 | 61.40 | 65.21 | +57.50 | 8.9% | 10.5% |
 
-### Custo de treino
+### Training cost
 
-| | epochs | s/epoch | duração | parâmetros |
+| | epochs | s/epoch | duration | parameters |
 |---|---|---|---|---|
-| traço inteiro | 54 de 60 (melhor: 42) | 51,4 | 1h19m | 447.761 |
-| janela [−30,60] | 46 de 60 (melhor: 34) | 16,3 | 23m | 242.961 |
+| whole trace | 54 of 60 (best: 42) | 51.4 | 1h19m | 447,761 |
+| window [−30,60] | 46 of 60 (best: 34) | 16.3 | 23m | 242,961 |
 
-O `EarlyStopping` (paciência 12) encerrou os dois antes das 60 — é o
-comportamento projetado, não falha.
+`EarlyStopping` (patience 12) stopped both before 60 — that is the designed
+behaviour, not a failure.
 
-### Leituras importantes
+### Important readings
 
-- **O traço inteiro vence, mas por pouco.** Comparando no **mesmo subconjunto**
-  (os 7.371 traços dentro da janela, excluindo os 12 fora): 0,794 vs 0,833 µs —
-  vantagem de 0,04 µs, ~5%. Em 44,5% dos traços a janela é melhor. O preço dessa
-  vantagem é **3,15× mais tempo de treino e 84% mais parâmetros**. Para a defesa,
-  o argumento custo-benefício favorece a janela.
-- **O ganho da CNN é robustez, não precisão média.** O híbrido tem MedAE de
-  0,500 µs (competitivo) mas RMSE de 16,6 µs: preciso quando funciona,
-  catastrófico numa minoria. A CNN de traço inteiro vence o híbrido em **69,2%**
-  dos traços, **ganhando 3,92 µs onde vence e perdendo 0,83 µs onde perde**. Essa
-  assimetria é o argumento central da defesa.
-- **O viés do STA/LTA é +3,575 µs** — o atraso estrutural previsto na teoria,
-  medido.
-- **O AIC de traço inteiro falha por limitação do método**, não por bug: a
-  implementação acerta um degrau puro de variância na amostra exata; é o
-  decaimento do wavelet que desloca o mínimo global.
+- **The whole trace wins, but barely.** Comparing on the **same subset** (the
+  7,371 traces inside the window, excluding the 12 outside): 0.794 vs 0.833 µs —
+  an advantage of 0.04 µs, ~5%. On 44.5% of the traces the window is better. The
+  price of that advantage is **3.15× more training time and 84% more
+  parameters**. For the defence, the cost-benefit argument favours the window.
+- **The CNN's gain is robustness, not average precision.** The hybrid has a
+  MedAE of 0.500 µs (competitive) but an RMSE of 16.6 µs: precise when it works,
+  catastrophic on a minority. The whole-trace CNN beats the hybrid on **69.2%**
+  of the traces, **gaining 3.92 µs where it wins and losing 0.83 µs where it
+  loses**. That asymmetry is the central argument of the defence.
+- **STA/LTA's bias is +3.575 µs** — the structural delay predicted by theory,
+  measured.
+- **Whole-trace AIC fails because of a method limitation**, not a bug: the
+  implementation hits a pure variance step on the exact sample; it is the
+  wavelet decay that displaces the global minimum.
 
 ---
 
-## Teste externo em `dataset_2` (23/08/2026)
+## External test on `dataset_2` (2026-08-23)
 
-Rodado com `eval_externo.py`. **Resultado com ressalva importante.**
+Run with `eval_external.py`. **Result with an important caveat.**
 
-- **O que funcionou:** sem nenhuma correção de alinhamento, a rede teve viés de
-  **−0,006 µs** e **não disparou no transiente elétrico em nenhum dos 16 traços**
-  (predição mínima 14,26 µs; o transiente está em t≈0 e é 11× o ruído, sendo o
-  pico global em 9 dos 16). Ela localiza a chegada em material novo, com um
-  artefato que nunca viu — evidência real de generalização.
-- **O que não funcionou:** um **preditor constante (19,22 µs) atinge MAE
-  0,189 µs contra 0,382 µs da melhor configuração da CNN**. E a rede não
-  reproduz a tendência física: os rótulos correlacionam com a tensão axial em
-  r = −0,960, a CNN em r = −0,389.
-- **Por quê:** a amplitude dos rótulos (0,71 µs, de 18,81 a 19,52) é **menor que
-  a precisão do modelo** (MAE 0,86 µs). O conjunto não tem poder estatístico para
-  avaliar precisão — qualquer método com resolução ~0,9 µs falha em resolver
-  diferenças de 0,05 µs.
+- **What worked:** with no alignment correction at all, the network had a bias
+  of **−0.006 µs** and **did not fire on the electrical transient in any of the
+  16 traces** (minimum prediction 14.26 µs; the transient sits at t≈0 and is 11×
+  the noise, being the global peak in 9 of the 16). It localizes the arrival on
+  new material, with an artefact it had never seen — real evidence of
+  generalization.
+- **What did not work:** a **constant predictor (19.22 µs) reaches MAE 0.189 µs
+  against 0.382 µs for the CNN's best configuration**. And the network does not
+  reproduce the physical trend: the labels correlate with axial stress at
+  r = −0.960, the CNN at r = −0.389.
+- **Why:** the label range (0.71 µs, from 18.81 to 19.52) is **smaller than the
+  model's precision** (MAE 0.86 µs). The set has no statistical power to assess
+  precision — any method with ~0.9 µs resolution fails to resolve differences of
+  0.05 µs.
 
-**Como reportar no TCC:** o modelo localiza a chegada em material novo (viés ≈ 0,
-sem correção), mas estes 16 traços não permitem avaliar precisão. Para medir
-precisão seria preciso um conjunto externo com chegadas espalhadas por dezenas de
-µs, não concentradas em 0,7 µs.
+**How to report it in the thesis:** the model localizes the arrival on new
+material (bias ≈ 0, no correction), but these 16 traces do not allow assessing
+precision. Measuring precision would require an external set with arrivals
+spread over tens of µs, not concentrated within 0.7 µs.
 
 ---
 
 ## GitHub
 
-Repositório **privado**: `NicolauPrates/TCC-auto-picking-ondas-P` (branch `main`).
+**Private** repository: `NicolauPrates/TCC-auto-picking-ondas-P` (branch `main`).
 
-- `dataset/` (2,84 GB) vai por **Release** (tag `dataset-v1`, `dataset.zip` 550 MB),
-  fora do histórico git. `dataset_2/` (1,1 MB) é versionado direto.
-- Figuras **são** versionadas de propósito, para o coordenador ver resultados sem
-  rodar nada. `*.keras` e `*.zip` não.
-- **Faça commit e push quando o usuário pedir**, não por iniciativa própria.
-- Pendente: convidar o coordenador como colaborador (repo privado é invisível sem
-  convite; não existe "solicitar acesso" em repo de conta pessoal).
+- `dataset/` (2.84 GB) ships via **Release** (tag `dataset-v1`, `dataset.zip`
+  550 MB), outside git history. `dataset_2/` (1.1 MB) is versioned directly.
+- Figures **are** versioned on purpose, so the advisor can see results without
+  running anything. `*.keras` and `*.zip` are not.
+- **Commit and push when the user asks**, not on your own initiative.
+- Pending: invite the advisor as a collaborator (a private repo is invisible
+  without an invitation; there is no "request access" on a personal-account
+  repo).
 
 ---
 
-## Próximos passos
+## Next steps
 
-1. **Ablação de normalização** — nunca foi rodada de fato (ver armadilha 5).
-   `normalization="std"` vs `"peak"`, traço inteiro, `EXTRA="norm_std"`.
-2. **Ablação de augmentação** — `aug_shift_samples=0` para quantificar o ganho da
-   janela deslizante.
-3. **Ablação de perda** — `huber_delta=2.0` vs MSE (`huber_delta=1e6`).
-4. **Bibliografia** — 5 lacunas listadas em `referencias/FICHAMENTO.md`. A mais
-   importante: qual a incerteza do picking manual? Ela define o piso realista de
-   desempenho; se for ±0,5 µs, um MAE abaixo disso não é interpretável.
-5. **Redação** — `texto/ESQUELETO.md` mapeia o que já está sustentado por
-   resultado. A metodologia está completa; falta redigir, não descobrir.
+1. **Normalization ablation** — never actually run (see pitfall 5).
+   `normalization="std"` vs `"peak"`, whole trace, `EXTRA="norm_std"`.
+2. **Augmentation ablation** — `aug_shift_samples=0` to quantify the gain of the
+   sliding window.
+3. **Loss ablation** — `huber_delta=2.0` vs MSE (`huber_delta=1e6`).
+4. **Bibliography** — 5 gaps listed in `references/LITERATURE_NOTES.md`. The
+   most important: what is the uncertainty of manual picking? It defines the
+   realistic performance floor; if it is ±0.5 µs, a MAE below that is not
+   interpretable.
+5. **Writing** — `text/OUTLINE.md` maps what is already supported by results.
+   The methodology is complete; what is left is writing, not discovering.

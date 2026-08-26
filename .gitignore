@@ -1,36 +1,36 @@
-# --- Dados brutos e derivados (grandes, reproduzíveis) ---------------------
-# dataset/ tem 49.213 CSVs; cache/ tem 469 MB. Ambos são a fonte original ou
-# reconstruíveis com build_cache(). Mantenha um backup próprio do dataset/ —
-# ele NÃO está versionado aqui.
+# --- Raw and derived data (large, reproducible) -----------------------------
+# dataset/ holds 49,213 CSVs; cache/ is 469 MB. Both are either the original
+# source or rebuildable with build_cache(). Keep your own backup of dataset/ —
+# it is NOT versioned here.
 code/dataset/
 code/cache/
 
-# --- Pesos de modelo -------------------------------------------------------
-# 3–5 MB por execução. O que importa para o TCC (métricas, configuração,
-# histórico) fica em resumo.txt/json e nos CSVs, que SÃO versionados.
+# --- Model weights ----------------------------------------------------------
+# 3-5 MB per run. What matters for the thesis (metrics, configuration, history)
+# lives in summary.txt/json and in the CSVs, which ARE versioned.
 *.keras
 *.h5
 
-# --- Figuras geradas -------------------------------------------------------
-# VERSIONADAS de propósito: permitem que o coordenador veja as formas de onda e
-# os resultados direto no GitHub, sem precisar rodar nada. São ~14 MB no total.
+# --- Figures ----------------------------------------------------------------
+# VERSIONED on purpose: they let the advisor see the waveforms and the results
+# straight from GitHub, without running anything. ~14 MB in total.
 
-# --- Python ----------------------------------------------------------------
+# --- Python -----------------------------------------------------------------
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 .venv/
 venv/
 
-# --- Backups e temporários -------------------------------------------------
+# --- Backups and temporaries ------------------------------------------------
 *.BACKUP_*.ipynb
 *.tmp
 *~
 
-# --- Pacotes grandes (distribuídos via GitHub Release, não pelo git) --------
+# --- Large bundles (shipped via GitHub Release, not through git) ------------
 *.zip
 
-# --- Sistema ---------------------------------------------------------------
+# --- System -----------------------------------------------------------------
 Thumbs.db
 desktop.ini
 .DS_Store

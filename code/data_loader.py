@@ -1,42 +1,43 @@
 """
 data_loader.py
 ==============
-Pipeline de dados para auto-picking de ondas P em traços acústicos de alta
-frequência (10 MHz, 2500 amostras, janela de -50 us a +199.9 us).
+Data pipeline for P-wave auto-picking on high-frequency acoustic traces
+(10 MHz, 2500 samples, window from -50 us to +199.9 us).
 
-Problema de engenharia
-----------------------
-O dataset tem ~49k arquivos CSV independentes. Ler CSV a cada batch, a cada
-epoch, é inviável: o parsing de texto domina o tempo de treino (o disco/CPU
-viram o gargalo e a GPU fica ociosa). A estratégia adotada aqui é:
+Engineering problem
+-------------------
+The dataset holds ~49k independent CSV files. Reading CSVs on every batch, on
+every epoch, is not viable: text parsing dominates training time (disk/CPU
+become the bottleneck and the GPU sits idle). The strategy adopted here is:
 
-    1) CONVERSÃO ÚNICA  : todos os CSV são lidos uma vez e gravados em um único
-                          arquivo .npy contíguo (float32).
-    2) ACESSO POR MEMMAP: o treino lê fatias do .npy via np.memmap. O SO faz
-                          paginação sob demanda, então a RAM nunca "estoura"
-                          mesmo que o array seja maior que a memória física.
-    3) BATCHING LAZY    : uma subclasse de keras.utils.PyDataset entrega os
-                          batches já normalizados (e aumentados, no treino).
+    1) ONE-TIME CONVERSION : every CSV is read once and written to a single
+                             contiguous .npy file (float32).
+    2) MEMMAP ACCESS       : training reads slices of the .npy through
+                             np.memmap. The OS pages on demand, so RAM never
+                             blows up even if the array exceeds physical memory.
+    3) LAZY BATCHING       : a keras.utils.PyDataset subclass yields batches
+                             already normalized (and augmented, during training).
 
-Custo do cache: 49213 x 2500 x 4 bytes ~ 492 MB em disco. A conversão roda uma
-única vez (alguns minutos); todas as epochs seguintes leem do memmap.
+Cache cost: 49213 x 2500 x 4 bytes ~ 492 MB on disk. The conversion runs once
+(a few minutes); every following epoch reads from the memmap.
 
-Convenção de rótulo (target)
-----------------------------
-O alvo `y` é o tempo de chegada da onda P em MICROSSEGUNDOS, exatamente como no
-CSV de labels. Optou-se por NÃO normalizar o alvo para [0, 1] porque:
-  * toda métrica reportada (MAE, RMSE) já sai em unidade física, diretamente
-    comparável ao período de amostragem (0.1 us) e ao erro de picking manual;
-  * o `delta` da Huber loss passa a ter significado físico ("a partir de quantos
-    microssegundos de erro eu considero o exemplo um outlier?");
-  * a faixa dos valores (mediana 1.4, desvio 6.0 us) já é numericamente bem
-    condicionada para a saída linear de uma rede — não há ganho em reescalar.
+Target convention
+-----------------
+The target `y` is the P-wave arrival time in MICROSECONDS, exactly as in the
+labels CSV. The target is deliberately NOT normalized to [0, 1] because:
+  * every reported metric (MAE, RMSE) then comes out in physical units,
+    directly comparable to the sampling period (0.1 us) and to manual picking
+    error;
+  * the Huber loss `delta` gains physical meaning ("beyond how many
+    microseconds of error do I treat the example as an outlier?");
+  * the value range (median 1.4, std 6.0 us) is already numerically
+    well-conditioned for a linear network output — rescaling buys nothing.
 
-Uso típico
-----------
+Typical use
+-----------
     from data_loader import build_cache, get_datasets, DatasetConfig
 
-    build_cache()                       # roda 1x; no-op se o cache existir
+    build_cache()                       # runs once; no-op if the cache exists
     cfg = DatasetConfig(batch_size=64)
     train, val, test = get_datasets(cfg)
 """
@@ -54,14 +55,14 @@ import numpy as np
 import pandas as pd
 
 # --------------------------------------------------------------------------- #
-# Constantes do domínio (derivadas por inspeção direta dos arquivos)
+# Domain constants (derived by direct inspection of the files)
 # --------------------------------------------------------------------------- #
 LABELS_CSV = "Manual_pickings.csv"
 WAVEFORM_DIR = "dataset"
 CACHE_DIR = "cache"
 
-N_SAMPLES = 2500          # amostras por traço
-T_START = -50.0           # us (primeira amostra)
+N_SAMPLES = 2500          # samples per trace
+T_START = -50.0           # us (first sample)
 DT = 0.1                  # us (10 MHz)
 T_END = T_START + (N_SAMPLES - 1) * DT   # 199.9 us
 
@@ -75,27 +76,27 @@ _META_JSON = os.path.join(CACHE_DIR, "meta.json")
 
 
 # --------------------------------------------------------------------------- #
-# Leitura dos rótulos
+# Label reading
 # --------------------------------------------------------------------------- #
 def _find_pick_column(df: pd.DataFrame) -> str:
-    """Localiza a coluna do pick de forma tolerante.
+    """Locate the pick column tolerantly.
 
-    ATENÇÃO: no arquivo fornecido o cabeçalho contém um typo —
-    'P-wave arrrival relative to trigger time (microsecond)' (três 'r').
-    Casar o nome literalmente quebraria caso o typo fosse corrigido no futuro,
-    então a busca é feita por substring.
+    WARNING: in the supplied file the header contains a typo —
+    'P-wave arrrival relative to trigger time (microsecond)' (three 'r').
+    Matching the name literally would break if the typo were ever fixed, so the
+    lookup is done by substring.
     """
     for col in df.columns:
         low = col.lower()
         if "arr" in low and "microsecond" in low:
             return col
     raise KeyError(
-        f"Coluna de pick não encontrada. Colunas disponíveis: {list(df.columns)}"
+        f"Pick column not found. Available columns: {list(df.columns)}"
     )
 
 
 def load_labels(labels_csv: str = LABELS_CSV) -> tuple[np.ndarray, np.ndarray]:
-    """Retorna (waveform_ids, picks_em_us), ordenados por Waveform ID."""
+    """Return (waveform_ids, picks_in_us), sorted by Waveform ID."""
     df = pd.read_csv(labels_csv)
     pick_col = _find_pick_column(df)
     df = df[[ID_COL, pick_col]].dropna().sort_values(ID_COL).reset_index(drop=True)
@@ -103,15 +104,15 @@ def load_labels(labels_csv: str = LABELS_CSV) -> tuple[np.ndarray, np.ndarray]:
 
 
 # --------------------------------------------------------------------------- #
-# Construção do cache (CSV -> .npy)
+# Cache construction (CSV -> .npy)
 # --------------------------------------------------------------------------- #
 def _read_one(path: str) -> np.ndarray:
-    """Lê apenas a coluna de tensão de um CSV, como float32."""
+    """Read only the voltage column of a CSV, as float32."""
     arr = pd.read_csv(path, usecols=[VOLTAGE_COL], dtype=np.float32).to_numpy(
         np.float32
     ).ravel()
     if arr.shape[0] != N_SAMPLES:
-        # Traços com comprimento divergente são padronizados (trunca ou zero-pad)
+        # Traces of divergent length are standardized (truncate or zero-pad)
         out = np.zeros(N_SAMPLES, dtype=np.float32)
         n = min(N_SAMPLES, arr.shape[0])
         out[:n] = arr[:n]
@@ -127,10 +128,10 @@ def build_cache(
     workers: int = 8,
     verbose: bool = True,
 ) -> dict:
-    """Converte os CSV para um único .npy (memmap-friendly). Idempotente.
+    """Convert the CSVs into a single .npy (memmap-friendly). Idempotent.
 
-    Threads (e não processos) porque o parser C do pandas libera o GIL durante a
-    leitura — o gargalo aqui é I/O + parsing em C, não bytecode Python.
+    Threads (not processes) because pandas' C parser releases the GIL while
+    reading — the bottleneck here is I/O + C parsing, not Python bytecode.
     """
     os.makedirs(cache_dir, exist_ok=True)
 
@@ -138,14 +139,14 @@ def build_cache(
         with open(_META_JSON) as f:
             meta = json.load(f)
         if verbose:
-            print(f"[cache] já existe ({meta['n_traces']} traços). "
-                  f"Use force=True para reconstruir.")
+            print(f"[cache] already exists ({meta['n_traces']} traces). "
+                  f"Use force=True to rebuild.")
         return meta
 
     ids, picks = load_labels(labels_csv)
     n = len(ids)
     if verbose:
-        print(f"[cache] convertendo {n} traços -> {_WAVE_NPY} ...")
+        print(f"[cache] converting {n} traces -> {_WAVE_NPY} ...")
 
     waves = np.lib.format.open_memmap(
         _WAVE_NPY, mode="w+", dtype=np.float32, shape=(n, N_SAMPLES)
@@ -184,14 +185,14 @@ def build_cache(
         json.dump(meta, f, indent=2)
 
     if verbose:
-        print(f"[cache] pronto. {n} traços, {len(missing)} falhas de leitura.")
+        print(f"[cache] done. {n} traces, {len(missing)} read failures.")
     return meta
 
 
 def load_cache() -> tuple[np.ndarray, np.ndarray]:
-    """Abre o cache em modo memmap read-only (não carrega tudo na RAM)."""
+    """Open the cache read-only in memmap mode (does not load it all into RAM)."""
     if not os.path.exists(_WAVE_NPY):
-        raise FileNotFoundError("Cache ausente. Rode build_cache() primeiro.")
+        raise FileNotFoundError("Cache missing. Run build_cache() first.")
     waves = np.load(_WAVE_NPY, mmap_mode="r")
     picks = np.load(_LABEL_NPY)
     return waves, picks
@@ -205,15 +206,14 @@ def make_splits(
     fractions: tuple[float, float, float] = (0.70, 0.15, 0.15),
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Partição aleatória, determinística (seed fixa) e mutuamente exclusiva.
+    """Random, deterministic (fixed seed) and mutually exclusive partition.
 
-    O embaralhamento é essencial: os arquivos são numerados sequencialmente e a
-    ordem de aquisição costuma correlacionar com condições experimentais
-    (profundidade, amostra de rocha, sessão de ensaio). Um split por corte
-    sequencial vazaria essa estrutura e inflaria artificialmente a métrica de
-    validação.
+    Shuffling is essential: the files are numbered sequentially and acquisition
+    order tends to correlate with experimental conditions (depth, rock sample,
+    test session). A sequential-cut split would leak that structure and
+    artificially inflate the validation metric.
     """
-    assert abs(sum(fractions) - 1.0) < 1e-6, "As frações devem somar 1.0"
+    assert abs(sum(fractions) - 1.0) < 1e-6, "Fractions must sum to 1.0"
     rng = np.random.default_rng(seed)
     idx = rng.permutation(n)
     n_train = int(fractions[0] * n)
@@ -226,27 +226,27 @@ def make_splits(
 
 
 # --------------------------------------------------------------------------- #
-# Configuração
+# Configuration
 # --------------------------------------------------------------------------- #
 @dataclass
 class DatasetConfig:
-    """Hiperparâmetros do pipeline de dados."""
+    """Data pipeline hyperparameters."""
 
     batch_size: int = 64
     normalization: str = "peak"      # 'peak' | 'std' | 'none'
     seed: int = 42
     fractions: tuple[float, float, float] = (0.70, 0.15, 0.15)
 
-    # --- Recorte da janela de entrada (None, None = traço inteiro) ---
-    # Ver docstring de WaveformDataset, seção "Recorte da janela".
+    # --- Input window crop (None, None = whole trace) ---
+    # See the WaveformDataset docstring, section "Window crop".
     crop_start_us: float | None = None
     crop_end_us: float | None = None
-    crop_margin_us: float = 2.0      # folga mínima entre o pick e a borda
+    crop_margin_us: float = 2.0      # minimum clearance between pick and edge
 
-    # --- Data augmentation (aplicada SOMENTE no split de treino) ---
-    aug_shift_samples: int = 100     # deslocamento temporal máx., em amostras (+-10 us)
-    aug_noise_std: float = 0.0       # ruído gaussiano, em frações do pico
-    aug_polarity_flip: bool = False  # inverte o sinal (ver docstring do dataset)
+    # --- Data augmentation (applied ONLY to the training split) ---
+    aug_shift_samples: int = 100     # max time shift, in samples (+-10 us)
+    aug_noise_std: float = 0.0       # gaussian noise, as a fraction of the peak
+    aug_polarity_flip: bool = False  # flips the sign (see dataset docstring)
 
     shuffle: bool = True
 
@@ -255,64 +255,66 @@ class DatasetConfig:
 # Dataset
 # --------------------------------------------------------------------------- #
 class WaveformDataset(keras.utils.PyDataset):
-    """Gerador de batches sobre o cache memmap.
+    """Batch generator over the memmapped cache.
 
-    Normalização das amplitudes
-    ---------------------------
-    'peak' (padrão): cada traço é dividido pelo seu próprio máximo em módulo.
-        A amplitude absoluta de um traço acústico depende de ganho do
-        amplificador, acoplamento transdutor-amostra e atenuação do meio —
-        variáveis experimentais que NÃO carregam informação sobre o *instante*
-        da primeira chegada. Normalizar por traço remove essa variância de
-        nuisance e preserva a forma de onda, que é o que determina o onset.
-        (Nos dados inspecionados o pico varia ~3x entre traços: 0.16 a 0.45 V.)
+    Amplitude normalization
+    -----------------------
+    'peak' (default): each trace is divided by its own absolute maximum.
+        The absolute amplitude of an acoustic trace depends on amplifier gain,
+        transducer-sample coupling and medium attenuation — experimental
+        variables that carry NO information about the *instant* of first
+        arrival. Per-trace normalization removes that nuisance variance and
+        preserves the waveform shape, which is what determines the onset.
+        (In the inspected data the peak varies ~3x across traces: 0.16 to
+        0.45 V.)
 
-    'std': padroniza para média 0 / desvio 1. Mais robusto a um único spike
-        anômalo, porém comprime a razão sinal-ruído quando o traço é dominado
-        por ruído. Disponível para ablação.
+    'std': standardizes to zero mean / unit std. More robust to a single
+        anomalous spike, but compresses the signal-to-noise ratio when the
+        trace is noise-dominated. Available for ablation.
 
-    Data augmentation (só no treino)
-    --------------------------------
-    * Deslocamento temporal: o traço é deslocado em s amostras e o rótulo é
-      corrigido em s*DT. Essa é a augmentação mais valiosa aqui — ensina à rede
-      a relação equivariante "sinal desloca => pick desloca", que é exatamente a
-      física do problema, e multiplica a diversidade efetiva do conjunto. As
-      bordas criadas pelo deslocamento são preenchidas com ruído reamostrado da
-      janela pré-trigger do próprio traço (não com zeros, que introduziriam um
-      degrau DC artificial — um falso onset).
-    * Inversão de polaridade: válida quando a polaridade da fonte/receptor não é
-      padronizada; o instante de chegada não muda. Desligada por padrão porque
-      em ensaios de laboratório com fonte única a polaridade costuma ser
-      consistente e a inversão destruiria essa pista legítima.
+    Data augmentation (training only)
+    ---------------------------------
+    * Time shift: the trace is shifted by s samples and the label is corrected
+      by s*DT. This is the most valuable augmentation here — it teaches the
+      network the equivariant relation "signal shifts => pick shifts", which is
+      exactly the physics of the problem, and multiplies the effective diversity
+      of the set. The edges created by the shift are filled with noise resampled
+      from the trace's own pre-trigger window (not with zeros, which would
+      introduce an artificial DC step — a false onset).
+    * Polarity flip: valid when source/receiver polarity is not standardized;
+      the arrival instant does not change. Off by default because in
+      single-source laboratory tests polarity is usually consistent, and
+      flipping would destroy that legitimate cue.
 
-    Recorte da janela (`crop_start_us` / `crop_end_us`)
-    ---------------------------------------------------
-    98% dos picks estão em [-14, +14] us, mas o traço cobre 250 us. A rede gasta
-    a maior parte do cálculo em amostras que jamais contêm a primeira chegada.
-    Recortar para [-30, +60] us mantém 99,8% dos picks e reduz a entrada a 900
-    amostras (36% do custo), encolhendo o vetor achatado do head denso de 2496
-    para 896.
+    Window crop (`crop_start_us` / `crop_end_us`)
+    --------------------------------------------
+    98% of the picks lie in [-14, +14] us, but the trace spans 250 us. The
+    network spends most of its computation on samples that never contain the
+    first arrival. Cropping to [-30, +60] us keeps 99.8% of the picks and
+    reduces the input to 900 samples (36% of the cost), shrinking the dense
+    head's flattened vector from 2496 to 896.
 
-    DUAS CONSEQUÊNCIAS IMPORTANTES, ambas tratadas aqui:
+    TWO IMPORTANT CONSEQUENCES, both handled here:
 
-    1. O ALVO PASSA A SER RELATIVO AO INÍCIO DA JANELA. Com recorte aleatório, a
-       rede não tem como saber onde a janela começa no eixo absoluto — ela só vê
-       o conteúdo recortado. Pedir um tempo absoluto seria pedir o impossível.
-       O alvo entregue é `y_abs - t(início da janela)`; use `to_absolute_us()`
-       para voltar ao eixo físico. MAE, RMSE e as taxas de acerto são invariantes
-       a esse deslocamento constante, então as métricas continuam diretamente
-       comparáveis às do modelo de traço inteiro.
+    1. THE TARGET BECOMES RELATIVE TO THE WINDOW START. With a randomly placed
+       crop the network has no way to know where the window begins on the
+       absolute axis — it only sees the cropped content. Asking for an absolute
+       time would be asking for the impossible. The delivered target is
+       `y_abs - t(window start)`; use `to_absolute_us()` to return to the
+       physical axis. MAE, RMSE and the hit rates are invariant to that constant
+       offset, so the metrics remain directly comparable to the whole-trace
+       model's.
 
-    2. A AUGMENTAÇÃO FICA MELHOR, NÃO PIOR. Com recorte, o deslocamento temporal
-       é feito DESLIZANDO A JANELA sobre o traço completo, em vez de preencher a
-       borda com ruído sintético. Todas as amostras entregues são dado real. O
-       deslocamento é sorteado dentro da faixa que mantém o pick a pelo menos
-       `crop_margin_us` da borda.
+    2. AUGMENTATION GETS BETTER, NOT WORSE. With cropping, the time shift is
+       performed by SLIDING THE WINDOW over the complete trace instead of
+       filling the edge with synthetic noise. Every delivered sample is real
+       data. The shift is drawn within the range that keeps the pick at least
+       `crop_margin_us` away from the edge.
 
-    Os poucos traços (~0,2%) cujo pick cai fora da janela viram exemplos
-    impossíveis. Eles não são descartados — remover exemplos difíceis inflaria a
-    métrica artificialmente. A Huber loss limita o estrago que causam, e
-    `get_datasets()` reporta quantos são.
+    The few traces (~0.2%) whose pick falls outside the window become impossible
+    examples. They are not discarded — removing hard examples would inflate the
+    metric artificially. The Huber loss bounds the damage they cause, and
+    `get_datasets()` reports how many there are.
     """
 
     def __init__(
@@ -335,7 +337,7 @@ class WaveformDataset(keras.utils.PyDataset):
         if self.training and cfg.shuffle:
             self._rng.shuffle(self._order)
 
-        # -- geometria da janela de entrada --
+        # -- input window geometry --
         self.cropped = (cfg.crop_start_us is not None
                         and cfg.crop_end_us is not None)
         if self.cropped:
@@ -347,35 +349,36 @@ class WaveformDataset(keras.utils.PyDataset):
             self.i0, self.i1 = 0, N_SAMPLES
         self.width = self.i1 - self.i0
 
-    # -- Geometria / conversão de eixo --------------------------------------- #
+    # -- Geometry / axis conversion ------------------------------------------ #
     @property
     def input_length(self) -> int:
-        """Comprimento da entrada da rede — passe para `build_model`."""
+        """Network input length — pass this to `build_model`."""
         return self.width
 
     @property
     def window_start_us(self) -> float:
-        """Tempo absoluto da primeira amostra da janela (offset=0)."""
+        """Absolute time of the window's first sample (offset=0)."""
         return T_START + self.i0 * DT
 
     @property
     def target_offset_us(self) -> float:
-        """Constante a somar às predições para voltar ao eixo absoluto."""
+        """Constant to add to predictions to return to the absolute axis."""
         return self.window_start_us if self.cropped else 0.0
 
     def to_absolute_us(self, y) -> np.ndarray:
-        """Converte alvo/predição da janela para o eixo de tempo absoluto."""
+        """Convert a window target/prediction to the absolute time axis."""
         return np.asarray(y, dtype=np.float64) + self.target_offset_us
 
     def true_targets(self) -> np.ndarray:
-        """Rótulos na MESMA convenção que o gerador entrega, na ordem emitida.
+        """Labels in the SAME convention the generator delivers, in emitted order.
 
-        Use isto (e não `picks[indices]`) ao comparar com `model.predict`,
-        para que a convenção relativa/absoluta nunca fique dessincronizada.
+        Use this (and not `picks[indices]`) when comparing against
+        `model.predict`, so the relative/absolute convention can never fall out
+        of sync.
         """
         return self.picks[self._order].astype(np.float64) - self.target_offset_us
 
-    # -- API do PyDataset ---------------------------------------------------- #
+    # -- PyDataset API -------------------------------------------------------- #
     def __len__(self) -> int:
         return int(np.ceil(len(self._order) / self.cfg.batch_size))
 
@@ -383,18 +386,18 @@ class WaveformDataset(keras.utils.PyDataset):
         bs = self.cfg.batch_size
         sel = self._order[i * bs:(i + 1) * bs]
 
-        # np.sort acelera a leitura do memmap (acesso mais sequencial em disco)
+        # np.sort speeds up the memmap read (more sequential disk access)
         order = np.argsort(sel)
         sel_sorted = sel[order]
         x = np.asarray(self.waves[sel_sorted], dtype=np.float32).copy()
         y = self.picks[sel_sorted].astype(np.float32).copy()
-        # desfaz a ordenação para não induzir correlação entre posição no batch e ID
+        # undo the sorting so batch position does not correlate with ID
         inv = np.argsort(order)
         x, y = x[inv], y[inv]
 
         if self.cropped:
-            # janela deslizante sobre o traço completo (sem preenchimento
-            # sintético) e alvo relativo ao início da janela
+            # sliding window over the complete trace (no synthetic padding) and
+            # target relative to the window start
             x, y = self._crop(x, y)
             if self.training:
                 x, y = self._augment_amplitude(x, y)
@@ -408,7 +411,7 @@ class WaveformDataset(keras.utils.PyDataset):
         if self.training and self.cfg.shuffle:
             self._rng.shuffle(self._order)
 
-    # -- Internos ------------------------------------------------------------ #
+    # -- Internals ------------------------------------------------------------ #
     def _normalize(self, x: np.ndarray) -> np.ndarray:
         mode = self.cfg.normalization
         if mode == "peak":
@@ -420,15 +423,15 @@ class WaveformDataset(keras.utils.PyDataset):
             return (x - mu) / np.maximum(sd, 1e-8)
         if mode == "none":
             return x
-        raise ValueError(f"normalization inválida: {mode!r}")
+        raise ValueError(f"invalid normalization: {mode!r}")
 
     def _crop(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Recorta a janela e converte o alvo para relativo ao início dela.
+        """Crop the window and convert the target to window-relative time.
 
-        No treino, a janela desliza aleatoriamente (augmentação por
-        deslocamento, porém com dado real em vez de preenchimento sintético).
-        O deslocamento é limitado a manter (a) a janela dentro do traço e
-        (b) o pick a pelo menos `crop_margin_us` de cada borda.
+        During training the window slides randomly (shift augmentation, but with
+        real data instead of synthetic padding). The shift is constrained to
+        keep (a) the window inside the trace and (b) the pick at least
+        `crop_margin_us` away from each edge.
         """
         b = x.shape[0]
         off = np.zeros(b, dtype=np.int64)
@@ -438,14 +441,14 @@ class WaveformDataset(keras.utils.PyDataset):
             margin = int(round(self.cfg.crop_margin_us / DT))
             pick_idx = (y.astype(np.float64) - T_START) / DT
 
-            # faixa de offsets que mantém a janela dentro do traço
+            # range of offsets that keeps the window inside the trace
             lo = np.full(b, max(-m, -self.i0), dtype=np.float64)
             hi = np.full(b, min(m, N_SAMPLES - self.i1), dtype=np.float64)
-            # ... e o pick dentro da janela, com folga
+            # ... and the pick inside the window, with clearance
             lo = np.maximum(lo, np.ceil(pick_idx - self.i1 + margin))
             hi = np.minimum(hi, np.floor(pick_idx - self.i0 - margin))
 
-            ok = lo <= hi          # vazio => pick fora da janela: mantém offset 0
+            ok = lo <= hi          # empty => pick outside the window: keep offset 0
             u = self._rng.random(b)
             cand = np.floor(lo + u * (hi - lo + 1))
             off = np.where(ok, np.clip(cand, lo, hi), 0).astype(np.int64)
@@ -457,7 +460,7 @@ class WaveformDataset(keras.utils.PyDataset):
         return x_out, y_out.astype(np.float32)
 
     def _augment_amplitude(self, x: np.ndarray, y: np.ndarray):
-        """Augmentações que não mexem no eixo do tempo (usadas no modo recorte)."""
+        """Augmentations that leave the time axis alone (used in crop mode)."""
         cfg = self.cfg
         if cfg.aug_polarity_flip:
             flip = self._rng.random(x.shape[0]) < 0.5
@@ -476,14 +479,14 @@ class WaveformDataset(keras.utils.PyDataset):
         if cfg.aug_shift_samples > 0:
             m = cfg.aug_shift_samples
             shifts = self._rng.integers(-m, m + 1, size=b)
-            # janela pré-trigger (t < -20 us) usada como reservatório de ruído
+            # pre-trigger window (t < -20 us) used as a noise reservoir
             noise_pool = x[:, :300]
             for k in range(b):
                 s = int(shifts[k])
                 if s == 0:
                     continue
                 new_pick = y[k] + s * DT
-                # descarta o deslocamento se empurrar o pick para fora do eixo
+                # drop the shift if it would push the pick off the axis
                 if not (T_START + 5 * DT <= new_pick <= T_END - 5 * DT):
                     continue
                 fill = self._rng.choice(noise_pool[k], size=abs(s), replace=True)
@@ -507,24 +510,24 @@ class WaveformDataset(keras.utils.PyDataset):
 
 
 # --------------------------------------------------------------------------- #
-# Fábrica
+# Factory
 # --------------------------------------------------------------------------- #
 def get_datasets(
     cfg: DatasetConfig | None = None,
     verbose: bool = True,
 ) -> tuple[WaveformDataset, WaveformDataset, WaveformDataset]:
-    """Retorna (train, val, test). Requer build_cache() executado previamente."""
+    """Return (train, val, test). Requires build_cache() to have been run."""
     cfg = cfg or DatasetConfig()
     waves, picks = load_cache()
     tr, va, te = make_splits(len(picks), cfg.fractions, cfg.seed)
 
     train = WaveformDataset(waves, picks, tr, cfg, training=True)
-    # validação/teste: sem shuffle e sem augmentation — métricas reprodutíveis
+    # validation/test: no shuffle and no augmentation — reproducible metrics
     val = WaveformDataset(waves, picks, va, cfg, training=False)
     test = WaveformDataset(waves, picks, te, cfg, training=False)
 
     if verbose:
-        print(f"treino={len(tr)}  validação={len(va)}  teste={len(te)}  "
+        print(f"train={len(tr)}  validation={len(va)}  test={len(te)}  "
               f"(batches: {len(train)}/{len(val)}/{len(test)})")
         if train.cropped:
             a = train.window_start_us
@@ -532,26 +535,26 @@ def get_datasets(
             mg = cfg.crop_margin_us
             inside = (picks >= a + mg) & (picks <= b - mg)
             n_out = int((~inside).sum())
-            print(f"janela [{a:g}, {b:g}] us -> {train.width} amostras "
-                  f"({train.width / N_SAMPLES:.0%} do traço)")
-            print(f"picks dentro da janela (folga {mg:g} us): "
-                  f"{inside.mean():.3%}  |  fora: {n_out} traços "
-                  f"-> teto de erro irrecuperável")
-            print(f"alvo = tempo RELATIVO ao início da janela "
-                  f"(some {train.target_offset_us:+g} us para o eixo absoluto)")
+            print(f"window [{a:g}, {b:g}] us -> {train.width} samples "
+                  f"({train.width / N_SAMPLES:.0%} of the trace)")
+            print(f"picks inside the window (clearance {mg:g} us): "
+                  f"{inside.mean():.3%}  |  outside: {n_out} traces "
+                  f"-> unrecoverable error floor")
+            print(f"target = time RELATIVE to the window start "
+                  f"(add {train.target_offset_us:+g} us for the absolute axis)")
         else:
-            print(f"janela: traço inteiro ({train.width} amostras), "
-                  f"alvo em tempo absoluto")
+            print(f"window: whole trace ({train.width} samples), "
+                  f"target in absolute time")
     return train, val, test
 
 
 def time_axis() -> np.ndarray:
-    """Eixo de tempo em us, para plotagem."""
+    """Time axis in us, for plotting."""
     return T_START + np.arange(N_SAMPLES, dtype=np.float32) * DT
 
 
 def get_raw_split(split: str = "test", cfg: DatasetConfig | None = None):
-    """Acesso direto aos índices de um split (útil para inspeção/plots)."""
+    """Direct access to a split's indices (useful for inspection/plots)."""
     cfg = cfg or DatasetConfig()
     waves, picks = load_cache()
     tr, va, te = make_splits(len(picks), cfg.fractions, cfg.seed)

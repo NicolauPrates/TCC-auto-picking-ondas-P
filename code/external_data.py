@@ -1,55 +1,55 @@
 """
 external_data.py
 ================
-Leitura e alinhamento de conjuntos de dados EXTERNOS (não usados no treino),
-para avaliar a generalização do modelo.
+Reading and alignment of EXTERNAL datasets (not used in training), to evaluate
+the model's generalization.
 
-Motivação
----------
-O `dataset_2/` foi adquirido em outra configuração experimental e em material
-diferente (alumínio de calibração e rocha R01). Testar o modelo nele mede
-**generalização**, não desempenho no conjunto de origem — é evidência mais forte
-para a defesa, justamente por ser mais difícil.
+Motivation
+----------
+`dataset_2/` was acquired with a different experimental setup and on different
+material (calibration aluminium and rock sample R01). Testing the model on it
+measures **generalization**, not performance on the source distribution — which
+is stronger evidence for the defence precisely because it is harder.
 
-Diferenças de formato em relação ao dataset de treino
------------------------------------------------------
-| | treino | dataset_2 |
+Format differences with respect to the training dataset
+-------------------------------------------------------
+| | training | dataset_2 |
 |---|---|---|
-| cabeçalho | 1 linha | 3 linhas (nomes + unidades + branco) |
-| colunas | `Time (Microsecond)`, `Voltage (V)` | `Time`, `Channel A`, `Channel B` |
-| amostras | 2.500 | 2.006 |
-| eixo de tempo | −50,0 a 199,9 µs | ~0 a 200,45 µs |
-| dt | 0,1 µs | 0,1 µs (igual) |
+| header | 1 line | 3 lines (names + units + blank) |
+| columns | `Time (Microsecond)`, `Voltage (V)` | `Time`, `Channel A`, `Channel B` |
+| samples | 2,500 | 2,006 |
+| time axis | -50.0 to 199.9 us | ~0 to 200.45 us |
+| dt | 0.1 us | 0.1 us (same) |
 
-`Channel A` é o traço acústico e `Channel B` é o pulso de gatilho — verificado
-empiricamente: o RMS do canal A salta ~19× depois da chegada, enquanto o canal B
-permanece constante em ~4,99 V.
+`Channel A` is the acoustic trace and `Channel B` is the trigger pulse — checked
+empirically: the RMS of channel A jumps ~19x after the arrival, while channel B
+stays constant at ~4.99 V.
 
-O PROBLEMA CENTRAL: ALINHAMENTO TEMPORAL
-----------------------------------------
-A arquitetura usa `Flatten` (e não Global Average Pooling) porque picking é
-LOCALIZAÇÃO — ver a docstring de `model.py`. A consequência prática é que a rede
-é **sensível à posição**: ela associa índice na entrada a instante de saída.
-Alimentar um traço com eixo de tempo diferente produz resultado sistematicamente
-errado, e não é um defeito do modelo, é uso incorreto.
+THE CENTRAL PROBLEM: TIME ALIGNMENT
+-----------------------------------
+The architecture uses `Flatten` (and not Global Average Pooling) because picking
+is LOCALIZATION — see the `model.py` docstring. The practical consequence is
+that the network is **position-sensitive**: it associates an input index with an
+output instant. Feeding it a trace on a different time axis produces a
+systematically wrong result, and that is not a defect of the model, it is
+incorrect usage.
 
-Por isso cada traço externo é **reamostrado para a grade exata do treino**
-(t = −50,0 + 0,1·k, k = 0…2499) por interpolação linear. O rótulo permanece
-válido sem conversão: tanto a saída da rede quanto o `pick_P_us` se referem ao
-eixo de tempo do próprio arquivo.
+For that reason each external trace is **resampled onto the exact training
+grid** (t = -50.0 + 0.1*k, k = 0...2499) by linear interpolation. The label
+remains valid without conversion: both the network output and `pick_P_us` refer
+to the time axis of the file itself.
 
-A REGIÃO PRÉ-GATILHO NÃO EXISTE NOS DADOS EXTERNOS
---------------------------------------------------
-O treino cobre 50 µs antes de t=0; o `dataset_2` começa em ~0. Ao colocar na
-grade, os índices 0–499 (t de −50 a 0 µs) ficam sem dado e precisam ser
-preenchidos — 20% da entrada do modelo de traço inteiro, 33% do modelo com
-janela [−30, 60].
+THE PRE-TRIGGER REGION DOES NOT EXIST IN THE EXTERNAL DATA
+----------------------------------------------------------
+Training covers 50 us before t=0; `dataset_2` starts at ~0. When placed on the
+grid, indices 0-499 (t from -50 to 0 us) have no data and must be filled — 20%
+of the input for the whole-trace model, 33% for the [-30, 60] window model.
 
-`preenchimento="ruido"` (padrão) reamostra ruído da própria região pré-chegada do
-traço. É a escolha defensável: preencher com **zeros** criaria um degrau DC em
-t=0, ou seja, um onset falso exatamente na região onde o modelo aprendeu a
-procurar a chegada — o pior artefato possível para esta tarefa. A opção
-`"zeros"` existe apenas para medir a sensibilidade a essa decisão.
+`fill="noise"` (default) resamples noise from the trace's own pre-arrival
+region. It is the defensible choice: filling with **zeros** would create a DC
+step at t=0, i.e. a false onset exactly in the region where the model learned to
+look for the arrival — the worst possible artefact for this task. The `"zeros"`
+option exists only to measure the sensitivity to that decision.
 """
 
 from __future__ import annotations
@@ -62,164 +62,166 @@ import pandas as pd
 
 from data_loader import DT, N_SAMPLES, T_START
 
-COL_TEMPO = "Time"
-COL_SINAL = "Channel A"        # traço acústico (o canal B é o gatilho)
-COL_GATILHO = "Channel B"
+TIME_COL = "Time"
+SIGNAL_COL = "Channel A"        # acoustic trace (channel B is the trigger)
+TRIGGER_COL = "Channel B"
 LABELS_CSV = "labels.csv"
-COL_ARQUIVO = "file_path"
-COL_PICK = "pick_P_us"
+FILE_COL = "file_path"
+PICK_COL = "pick_P_us"
 
 
 @dataclass
-class DadosExternos:
-    """Conjunto externo já alinhado à grade temporal do treino."""
+class ExternalData:
+    """External dataset already aligned to the training time grid."""
 
-    nomes: list[str]
-    grade: np.ndarray          # (N, 2500) reamostrado para a grade do treino
-    picks: np.ndarray          # (N,) tempo de chegada em µs, eixo do arquivo
-    brutos: list[np.ndarray]   # traços originais, sem reamostragem
-    tempos: list[np.ndarray]   # eixo de tempo original de cada traço
-    frac_preenchida: float     # fração da grade que foi fabricada
-    deslocamento_us: float = 0.0   # Δ aplicado (t_grade = t_arquivo − Δ)
+    names: list[str]
+    grid: np.ndarray           # (N, 2500) resampled onto the training grid
+    picks: np.ndarray          # (N,) arrival time in us, file axis
+    raw: list[np.ndarray]      # original traces, without resampling
+    times: list[np.ndarray]    # original time axis of each trace
+    filled_fraction: float     # fraction of the grid that was fabricated
+    shift_us: float = 0.0      # applied delta (t_grid = t_file - delta)
 
     def __len__(self) -> int:
-        return len(self.nomes)
+        return len(self.names)
 
 
-def ler_traco(caminho: str) -> tuple[np.ndarray, np.ndarray]:
-    """Lê um CSV do dataset_2. Retorna (tempo_us, sinal).
+def read_trace(path: str) -> tuple[np.ndarray, np.ndarray]:
+    """Read one dataset_2 CSV. Returns (time_us, signal).
 
-    `skiprows=[1]` descarta a linha de unidades `(us),(V),(V)`; a linha em branco
-    que a segue vira uma linha toda-NaN e é removida em seguida.
+    `skiprows=[1]` discards the units line `(us),(V),(V)`; the blank line that
+    follows becomes an all-NaN row and is dropped next.
     """
-    df = pd.read_csv(caminho, skiprows=[1]).dropna(how="all")
-    t = df[COL_TEMPO].astype(np.float64).to_numpy()
-    a = df[COL_SINAL].astype(np.float64).to_numpy()
+    df = pd.read_csv(path, skiprows=[1]).dropna(how="all")
+    t = df[TIME_COL].astype(np.float64).to_numpy()
+    a = df[SIGNAL_COL].astype(np.float64).to_numpy()
     ok = np.isfinite(t) & np.isfinite(a)
     return t[ok], a[ok]
 
 
-def para_grade_treino(
+def to_training_grid(
     t: np.ndarray,
     a: np.ndarray,
     pick_us: float,
-    preenchimento: str = "ruido",
+    fill: str = "noise",
     rng: np.random.Generator | None = None,
-    deslocamento_us: float = 0.0,
+    shift_us: float = 0.0,
 ) -> tuple[np.ndarray, float]:
-    """Reamostra o traço para a grade do treino. Retorna (grade, fração fabricada).
+    """Resample the trace onto the training grid. Returns (grid, filled fraction).
 
-    A grade é t = T_START + k·DT, k = 0…N_SAMPLES−1, exatamente como no treino.
-    Onde o traço externo não tem dado (tipicamente t < 0), o valor é fabricado
-    conforme `preenchimento` — ver a docstring do módulo.
+    The grid is t = T_START + k*DT, k = 0...N_SAMPLES-1, exactly as in training.
+    Where the external trace has no data (typically t < 0), the value is
+    fabricated according to `fill` — see the module docstring.
 
-    `deslocamento_us` (Δ) reposiciona o traço na grade: t_grade = t_arquivo − Δ.
-    Serve para corrigir o atraso de sistema, levando a chegada para a faixa onde
-    o modelo foi efetivamente treinado. A predição da rede sai no eixo da grade;
-    somar Δ de volta a devolve ao eixo do arquivo (ver `prever`).
+    `shift_us` (delta) repositions the trace on the grid: t_grid = t_file -
+    delta. It serves to correct the system delay, moving the arrival into the
+    range the model was actually trained on. The network's prediction comes out
+    on the grid axis; adding delta back returns it to the file axis (see
+    `predict`).
     """
     rng = rng or np.random.default_rng(42)
-    grade_t = T_START + np.arange(N_SAMPLES, dtype=np.float64) * DT
-    t = t - deslocamento_us
-    pick_us = pick_us - deslocamento_us
+    grid_t = T_START + np.arange(N_SAMPLES, dtype=np.float64) * DT
+    t = t - shift_us
+    pick_us = pick_us - shift_us
 
-    dentro = (grade_t >= t[0]) & (grade_t <= t[-1])
-    saida = np.empty(N_SAMPLES, dtype=np.float64)
-    saida[dentro] = np.interp(grade_t[dentro], t, a)
+    inside = (grid_t >= t[0]) & (grid_t <= t[-1])
+    out = np.empty(N_SAMPLES, dtype=np.float64)
+    out[inside] = np.interp(grid_t[inside], t, a)
 
-    n_fora = int((~dentro).sum())
-    if n_fora:
-        if preenchimento == "zeros":
-            saida[~dentro] = 0.0
-        elif preenchimento == "ruido":
-            # reservatório: região do próprio traço anterior à chegada, com 2 µs
-            # de folga para não capturar o início do wavelet
-            quieto = a[t < (pick_us - 2.0)]
-            if quieto.size < 20:                 # traço sem região quieta útil
-                quieto = a[: max(20, a.size // 20)]
-            saida[~dentro] = rng.choice(quieto, size=n_fora, replace=True)
+    n_out = int((~inside).sum())
+    if n_out:
+        if fill == "zeros":
+            out[~inside] = 0.0
+        elif fill == "noise":
+            # reservoir: the trace's own region before the arrival, with 2 us of
+            # clearance so the start of the wavelet is not captured
+            quiet = a[t < (pick_us - 2.0)]
+            if quiet.size < 20:                  # trace with no usable quiet region
+                quiet = a[: max(20, a.size // 20)]
+            out[~inside] = rng.choice(quiet, size=n_out, replace=True)
         else:
-            raise ValueError(f"preenchimento inválido: {preenchimento!r}")
+            raise ValueError(f"invalid fill: {fill!r}")
 
-    return saida.astype(np.float32), n_fora / N_SAMPLES
+    return out.astype(np.float32), n_out / N_SAMPLES
 
 
-def carregar(
-    diretorio: str = "dataset_2",
-    preenchimento: str = "ruido",
+def load(
+    directory: str = "dataset_2",
+    fill: str = "noise",
     seed: int = 42,
     verbose: bool = True,
-    deslocamento_us: float = 0.0,
-) -> DadosExternos:
-    """Carrega o conjunto externo inteiro, já alinhado à grade do treino."""
-    lab = pd.read_csv(os.path.join(diretorio, LABELS_CSV))
+    shift_us: float = 0.0,
+) -> ExternalData:
+    """Load the whole external set, already aligned to the training grid."""
+    lab = pd.read_csv(os.path.join(directory, LABELS_CSV))
     rng = np.random.default_rng(seed)
 
-    nomes, grades, picks, brutos, tempos, fracs = [], [], [], [], [], []
-    for _, linha in lab.iterrows():
-        nome = str(linha[COL_ARQUIVO])
-        pick = float(linha[COL_PICK])
-        t, a = ler_traco(os.path.join(diretorio, nome))
-        g, frac = para_grade_treino(t, a, pick, preenchimento, rng, deslocamento_us)
-        nomes.append(nome)
-        grades.append(g)
+    names, grids, picks, raw, times, fracs = [], [], [], [], [], []
+    for _, row in lab.iterrows():
+        name = str(row[FILE_COL])
+        pick = float(row[PICK_COL])
+        t, a = read_trace(os.path.join(directory, name))
+        g, frac = to_training_grid(t, a, pick, fill, rng, shift_us)
+        names.append(name)
+        grids.append(g)
         picks.append(pick)
-        brutos.append(a)
-        tempos.append(t)
+        raw.append(a)
+        times.append(t)
         fracs.append(frac)
 
-    dados = DadosExternos(
-        nomes=nomes,
-        grade=np.stack(grades),
+    data = ExternalData(
+        names=names,
+        grid=np.stack(grids),
         picks=np.asarray(picks, dtype=np.float64),
-        brutos=brutos,
-        tempos=tempos,
-        frac_preenchida=float(np.mean(fracs)),
-        deslocamento_us=float(deslocamento_us),
+        raw=raw,
+        times=times,
+        filled_fraction=float(np.mean(fracs)),
+        shift_us=float(shift_us),
     )
 
     if verbose:
-        print(f"{len(dados)} traços externos carregados de {diretorio}/")
-        print(f"  picks: {dados.picks.min():.2f} a {dados.picks.max():.2f} µs "
-              f"(mediana {np.median(dados.picks):.2f})")
-        if deslocamento_us:
-            print(f"  deslocamento Δ = {deslocamento_us:+.2f} µs -> na grade, a "
-                  f"chegada fica em {np.median(dados.picks) - deslocamento_us:.2f} µs")
-        print(f"  preenchimento='{preenchimento}' -> "
-              f"{dados.frac_preenchida:.1%} da grade fabricada")
-    return dados
+        print(f"{len(data)} external traces loaded from {directory}/")
+        print(f"  picks: {data.picks.min():.2f} to {data.picks.max():.2f} us "
+              f"(median {np.median(data.picks):.2f})")
+        if shift_us:
+            print(f"  shift delta = {shift_us:+.2f} us -> on the grid, the "
+                  f"arrival sits at {np.median(data.picks) - shift_us:.2f} us")
+        print(f"  fill='{fill}' -> {data.filled_fraction:.1%} of the grid "
+              f"fabricated")
+    return data
 
 
 # --------------------------------------------------------------------------- #
-# Predição com um modelo treinado
+# Prediction with a trained model
 # --------------------------------------------------------------------------- #
-def _normalizar(x: np.ndarray, modo: str) -> np.ndarray:
-    """Mesma normalização de `WaveformDataset._normalize`, aplicada após o corte."""
-    if modo == "peak":
+def _normalize(x: np.ndarray, mode: str) -> np.ndarray:
+    """Same normalization as `WaveformDataset._normalize`, applied after cropping."""
+    if mode == "peak":
         return x / np.maximum(np.max(np.abs(x), axis=1, keepdims=True), 1e-8)
-    if modo == "std":
+    if mode == "std":
         mu = x.mean(axis=1, keepdims=True)
         sd = x.std(axis=1, keepdims=True)
         return (x - mu) / np.maximum(sd, 1e-8)
-    if modo == "none":
+    if mode == "none":
         return x
-    raise ValueError(f"normalização inválida: {modo!r}")
+    raise ValueError(f"invalid normalization: {mode!r}")
 
 
-def prever(
-    modelo,
-    dados: DadosExternos,
+def predict(
+    model,
+    data: ExternalData,
     crop_start_us: float | None,
     crop_end_us: float | None,
     normalization: str = "peak",
 ) -> np.ndarray:
-    """Aplica o modelo aos traços externos. Retorna picks em µs no eixo do arquivo.
+    """Apply the model to the external traces. Returns picks in us, file axis.
 
-    Os parâmetros de janela e normalização devem ser **os mesmos do treino** —
-    leia-os do `resumo.json` da execução, nunca do nome da pasta. Uma
-    normalização diferente da usada no treino produz previsões sem sentido.
+    The window and normalization parameters must be **the same used in
+    training** — read them from the run's `summary.json`, never from the folder
+    name. A normalization different from the training one produces meaningless
+    predictions.
     """
-    x = dados.grade.astype(np.float32)
+    x = data.grid.astype(np.float32)
 
     if crop_start_us is not None and crop_end_us is not None:
         i0 = int(round((crop_start_us - T_START) / DT))
@@ -227,12 +229,12 @@ def prever(
         i0 = int(np.clip(i0, 0, N_SAMPLES - 2))
         i1 = int(np.clip(i1, i0 + 2, N_SAMPLES))
         x = x[:, i0:i1]
-        deslocamento = T_START + i0 * DT       # alvo é relativo ao início da janela
+        offset = T_START + i0 * DT       # target is relative to the window start
     else:
-        deslocamento = 0.0
+        offset = 0.0
 
-    x = _normalizar(x, normalization)
-    pred = modelo.predict(x[..., np.newaxis], verbose=0).ravel()
-    # + deslocamento: da janela para o eixo da grade
-    # + dados.deslocamento_us: da grade de volta para o eixo do arquivo
-    return pred.astype(np.float64) + deslocamento + dados.deslocamento_us
+    x = _normalize(x, normalization)
+    pred = model.predict(x[..., np.newaxis], verbose=0).ravel()
+    # + offset: from the window to the grid axis
+    # + data.shift_us: from the grid back to the file axis
+    return pred.astype(np.float64) + offset + data.shift_us

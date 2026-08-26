@@ -1,0 +1,59 @@
+{
+  "id": "2026-08-26_1908__dataset_2",
+  "tag": "dataset_2",
+  "start": "2026-08-26T19:08:36",
+  "end": "2026-08-26T19:08:36",
+  "duration_s": 0,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.12.3",
+      "system": "Windows 11"
+    },
+    "EXTERNAL SET": {
+      "n_traces": 16,
+      "material": "75 mm aluminium + rock sample R01",
+      "pick_min_us": 18.81,
+      "pick_max_us": 19.52,
+      "pick_range_us": 0.7100000000000009,
+      "percentile_in_training": "99.4 (extreme tail)",
+      "electrical_transient_t0": "yes, 11x the noise; absent in training",
+      "fabricated_grid_fraction": 0.2
+    },
+    "TRIVIAL REFERENCE": {
+      "constant_us": 19.22,
+      "mae_us": 0.18874999999999975,
+      "acc_1us": 1.0
+    },
+    "CNN window (A)": {
+      "window_A_mae_us": 3.2839812564849855,
+      "window_A_bias_us": -2.952186365127563,
+      "window_A_acc_1us": 0.625
+    },
+    "CNN whole (A)": {
+      "whole_A_mae_us": 1.5074571657180789,
+      "whole_A_bias_us": -0.005925316810607484,
+      "whole_A_acc_1us": 0.375
+    },
+    "CNN window (B)": {
+      "window_B_mae_us": 1.0433878517150879,
+      "window_B_bias_us": -0.6452846050262444,
+      "window_B_acc_1us": 0.8125
+    },
+    "CNN whole (B)": {
+      "whole_B_mae_us": 0.3823608064651487,
+      "whole_B_bias_us": -0.19881890416145254,
+      "whole_B_acc_1us": 1.0
+    },
+    "PHYSICAL TREND (R01)": {
+      "corr_stress_label": -0.9596671316379823,
+      "corr_stress_cnn": -0.3885953042805036,
+      "corr_cnn_label": 0.5246789844924779
+    },
+    "CONCLUSION": {
+      "finds_the_arrival": "yes — bias ~ 0 without correction, no transient firing",
+      "resolves_the_variation": "no — a constant (0.189 us) beats the CNN (0.382 us)",
+      "test_limitation": "label range (0.71 us) < model precision (0.86 us)"
+    }
+  }
+}
