@@ -1,4 +1,4 @@
-# P-Wave Auto-Picking with Deep Learning
+# AUTOMATIC TRAVEL-TIME PICKING USING CONVOLUTIONAL NEURAL NETWORKS
 
 Undergraduate thesis in **Petroleum Engineering**.
 
