@@ -1,8 +1,12 @@
-# Thesis — P-wave auto-picking with Deep Learning
+# Automatic Travel-Time Picking Using Convolutional Neural Networks
 
 Undergraduate thesis in **Petroleum Engineering**. Goal: train a 1-D CNN that
 automatically marks the compressional-wave (P-wave) arrival time on laboratory
 acoustic traces, replacing manual picking.
+
+**Official title** (use it verbatim on covers, slides and any document produced
+for the advisor): *AUTOMATIC TRAVEL-TIME PICKING USING CONVOLUTIONAL NEURAL
+NETWORKS*.
 
 ---
 

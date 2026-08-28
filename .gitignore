@@ -27,6 +27,11 @@ venv/
 *.tmp
 *~
 
+# --- Local working files (not part of the deliverable) ----------------------
+# handoff.md is a briefing written to feed a presentation generator; it lives
+# on disk for the author's use and is deliberately not versioned.
+handoff.md
+
 # --- Large bundles (shipped via GitHub Release, not through git) ------------
 *.zip
 
