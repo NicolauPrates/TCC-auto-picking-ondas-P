@@ -1,0 +1,60 @@
+RUN  2026-11-10_1716__dataset_2
+==============================================================================
+start                          2026-11-10 17:16:03
+end                            2026-11-10 17:16:03
+duration                       0m00s
+status                         completed
+
+--- ENVIRONMENT --------------------------------------------------------------
+python                         3.12.3
+system                         Windows 11
+
+--- EXTERNAL SET -------------------------------------------------------------
+n_traces                       16
+samples                        A01 = aluminium calibration standard (75 mm); R01 = rock sample (L 50.22 mm, D 37.59 mm)
+pick_min_us                    18.81
+pick_max_us                    19.52
+pick_range_us                  0.71
+percentile_in_training         99.4 (extreme tail)
+electrical_transient_t0        yes, 11x the noise; absent in training
+fabricated_grid_fraction       0.2
+delta_correction_us            17.82
+
+--- TRIVIAL REFERENCE --------------------------------------------------------
+constant_us                    19.22
+constant_mae_us                0.18875
+constant_acc_1us               1
+
+--- CNN window_m30_60 [2026-07-22] -------------------------------------------
+window_m30_60_2026-07-22_A_mae_us 3.28398
+window_m30_60_2026-07-22_A_bias_us -2.95219
+window_m30_60_2026-07-22_A_acc_1us 0.625
+window_m30_60_2026-07-22_B_mae_us 1.04339
+window_m30_60_2026-07-22_B_bias_us -0.645285
+window_m30_60_2026-07-22_B_acc_1us 0.8125
+window_m30_60_2026-07-22_B_mae_us_zero_fill 9.55472
+
+--- CNN full_trace [2026-07-30] ----------------------------------------------
+full_trace_2026-07-30_A_mae_us 1.50746
+full_trace_2026-07-30_A_bias_us -0.00592532
+full_trace_2026-07-30_A_acc_1us 0.375
+full_trace_2026-07-30_B_mae_us 0.382361
+full_trace_2026-07-30_B_bias_us -0.198819
+full_trace_2026-07-30_B_acc_1us 1
+full_trace_2026-07-30_B_mae_us_zero_fill 5.02498
+
+--- REFERENCE MODEL ----------------------------------------------------------
+run                            2026-07-30_1936__full_trace
+criterion                      lowest MAE on the source test set
+direct_min_prediction_us       14.2552
+
+--- PHYSICAL TREND (R01) -----------------------------------------------------
+n_records_R01                  12
+corr_stress_label              -0.959667
+corr_stress_cnn                -0.388595
+corr_cnn_label                 0.524679
+
+--- CONCLUSION ---------------------------------------------------------------
+finds_the_arrival              yes — bias ~ 0 without correction, no transient firing
+resolves_the_variation         no — a constant beats the CNN on MAE
+test_limitation                label range (0.71 us) < model precision (0.86 us)

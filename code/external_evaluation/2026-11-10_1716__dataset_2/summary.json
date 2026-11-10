@@ -1,0 +1,64 @@
+{
+  "id": "2026-11-10_1716__dataset_2",
+  "tag": "dataset_2",
+  "start": "2026-11-10T17:16:03",
+  "end": "2026-11-10T17:16:03",
+  "duration_s": 0,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.12.3",
+      "system": "Windows 11"
+    },
+    "EXTERNAL SET": {
+      "n_traces": 16,
+      "samples": "A01 = aluminium calibration standard (75 mm); R01 = rock sample (L 50.22 mm, D 37.59 mm)",
+      "pick_min_us": 18.81,
+      "pick_max_us": 19.52,
+      "pick_range_us": 0.7100000000000009,
+      "percentile_in_training": "99.4 (extreme tail)",
+      "electrical_transient_t0": "yes, 11x the noise; absent in training",
+      "fabricated_grid_fraction": 0.2,
+      "delta_correction_us": 17.82
+    },
+    "TRIVIAL REFERENCE": {
+      "constant_us": 19.22,
+      "constant_mae_us": 0.18874999999999975,
+      "constant_acc_1us": 1.0
+    },
+    "CNN window_m30_60 [2026-07-22]": {
+      "window_m30_60_2026-07-22_A_mae_us": 3.2839812564849855,
+      "window_m30_60_2026-07-22_A_bias_us": -2.952186365127563,
+      "window_m30_60_2026-07-22_A_acc_1us": 0.625,
+      "window_m30_60_2026-07-22_B_mae_us": 1.0433878517150879,
+      "window_m30_60_2026-07-22_B_bias_us": -0.6452846050262444,
+      "window_m30_60_2026-07-22_B_acc_1us": 0.8125,
+      "window_m30_60_2026-07-22_B_mae_us_zero_fill": 9.554722170829772
+    },
+    "CNN full_trace [2026-07-30]": {
+      "full_trace_2026-07-30_A_mae_us": 1.5074571657180789,
+      "full_trace_2026-07-30_A_bias_us": -0.005925316810607484,
+      "full_trace_2026-07-30_A_acc_1us": 0.375,
+      "full_trace_2026-07-30_B_mae_us": 0.3823608064651487,
+      "full_trace_2026-07-30_B_bias_us": -0.19881890416145254,
+      "full_trace_2026-07-30_B_acc_1us": 1.0,
+      "full_trace_2026-07-30_B_mae_us_zero_fill": 5.024984019398689
+    },
+    "REFERENCE MODEL": {
+      "run": "2026-07-30_1936__full_trace",
+      "criterion": "lowest MAE on the source test set",
+      "direct_min_prediction_us": 14.25517463684082
+    },
+    "PHYSICAL TREND (R01)": {
+      "n_records_R01": 12,
+      "corr_stress_label": -0.9596671316379823,
+      "corr_stress_cnn": -0.3885953042805036,
+      "corr_cnn_label": 0.5246789844924779
+    },
+    "CONCLUSION": {
+      "finds_the_arrival": "yes — bias ~ 0 without correction, no transient firing",
+      "resolves_the_variation": "no — a constant beats the CNN on MAE",
+      "test_limitation": "label range (0.71 us) < model precision (0.86 us)"
+    }
+  }
+}

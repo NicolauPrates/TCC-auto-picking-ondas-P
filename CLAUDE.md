@@ -90,8 +90,20 @@ searches by substring precisely to tolerate it.
 
 ### External — `dataset_2/`
 
-16 traces of **different material** (75 mm calibration aluminium + rock sample R01
-under axial stress from 6 to 40 MPa). Format **incompatible** with training,
+16 traces of **different material**, identified **only by anonymous sample
+codes**:
+
+| code | sample | records |
+|---|---|---|
+| `A01` | aluminium calibration standard, 75 mm | 4 |
+| `R01` | rock sample, length 50.22 mm, diameter 37.59 mm, axial stress 6-40 MPa | 12 |
+
+Files are named `<code>_axial_<MPa>_conf_<MPa>_MPa.csv`
+(`external_data.parse_sample_name()` decodes them).
+
+⚠️ **Confidentiality: the data supplier must never be named** — not in file
+names, code, comments, results, figures, the thesis or commit messages. Refer to
+the samples only by their codes. Format **incompatible** with training,
 handled by `external_data.py`:
 
 | | training | dataset_2 |
@@ -166,6 +178,13 @@ relitigated:
    no pre-trigger region, zero-filling produces a DC step that the network reads
    as an arrival: MAE 5.03 µs against 0.38 µs when filling with noise taken from
    the trace itself.
+
+8. **The notebook kernel is not the Anaconda base environment.** The run of
+   2026-11-07 was saved with **Keras 3.15.1**, while `anaconda3\python.exe` has
+   Keras 3.10.0 and cannot load that checkpoint (`HeNormal` gained
+   `input_axes`/`output_axes`). `eval_external.py` skips unloadable checkpoints
+   with a warning. Check `metadata.json` inside a `.keras` file to see which
+   Keras saved it.
 
 ---
 

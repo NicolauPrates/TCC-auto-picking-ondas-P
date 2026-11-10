@@ -7,9 +7,23 @@ the model's generalization.
 Motivation
 ----------
 `dataset_2/` was acquired with a different experimental setup and on different
-material (calibration aluminium and rock sample R01). Testing the model on it
-measures **generalization**, not performance on the source distribution — which
-is stronger evidence for the defence precisely because it is harder.
+material (a calibration aluminium standard and a rock sample). Testing the model
+on it measures **generalization**, not performance on the source distribution —
+which is stronger evidence for the defence precisely because it is harder.
+
+Sample codes
+------------
+The samples are identified **only by an anonymous code** — the data supplier is
+confidential and must not be named anywhere in the repository, in results or in
+the thesis.
+
+| code | sample | records |
+|---|---|---|
+| `A01` | aluminium calibration standard, 75 mm | 4 |
+| `R01` | rock sample, length 50.22 mm, diameter 37.59 mm | 12 |
+
+File names follow `<code>_axial_<MPa>_conf_<MPa>_MPa.csv` (stresses zero-padded
+so the files sort in loading order); `parse_sample_name()` decodes them.
 
 Format differences with respect to the training dataset
 -------------------------------------------------------
@@ -55,6 +69,7 @@ option exists only to measure the sensitivity to that decision.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -68,6 +83,33 @@ TRIGGER_COL = "Channel B"
 LABELS_CSV = "labels.csv"
 FILE_COL = "file_path"
 PICK_COL = "pick_P_us"
+
+SAMPLES = {
+    "A01": "aluminium calibration standard (75 mm)",
+    "R01": "rock sample (L 50.22 mm, D 37.59 mm)",
+}
+_NAME_RE = re.compile(
+    r"^(?P<code>[A-Z]\d{2})_axial_(?P<axial>[\d.]+)_conf_(?P<conf>[\d.]+)_MPa\.csv$"
+)
+
+
+def parse_sample_name(name: str) -> dict:
+    """Decode `<code>_axial_<MPa>_conf_<MPa>_MPa.csv` into its fields.
+
+    >>> parse_sample_name("R01_axial_06.0_conf_05.0_MPa.csv")
+    {'code': 'R01', 'axial_MPa': 6.0, 'confining_MPa': 5.0}
+    """
+    m = _NAME_RE.match(os.path.basename(name))
+    if not m:
+        raise ValueError(f"file name does not follow the sample-code scheme: {name!r}")
+    return {"code": m["code"], "axial_MPa": float(m["axial"]),
+            "confining_MPa": float(m["conf"])}
+
+
+def short_label(name: str) -> str:
+    """Compact label for plot titles, e.g. 'R01 ax 6.0 / cf 5.0 MPa'."""
+    p = parse_sample_name(name)
+    return f"{p['code']} ax {p['axial_MPa']:g} / cf {p['confining_MPa']:g} MPa"
 
 
 @dataclass
