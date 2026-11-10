@@ -1,24 +1,22 @@
 # Thesis — P-wave auto-picking
-# Dependencies with the EXACT versions used during development (Python 3.12.3).
+# Dependencies with the EXACT versions of the official environment: the conda
+# environment `ia_petroleo` (Python 3.11.16), the one VS Code uses as the
+# notebook kernel since November 2026.
 #
 # Installation:
+#   conda create -n ia_petroleo python=3.11
+#   conda activate ia_petroleo
 #   pip install -r requirements.txt
-#
-# Anaconda is recommended (it already ships numpy, pandas and matplotlib);
-# in that case installing TensorFlow is often all that is needed.
 
 # --- Deep learning core ---
-# On Windows this is the installed package (CPU-only TensorFlow variant).
-# On Linux/Mac, if pip cannot find 'tensorflow-cpu', replace the line with
-# 'tensorflow==2.18.1' — the version is the same and the numerical results match.
-tensorflow-cpu==2.18.1
-keras==3.10.0
+# On native Windows TensorFlow >= 2.11 runs on the CPU only (it warns about it).
+tensorflow==2.21.0
+keras==3.15.1
 
 # --- Data handling and plotting ---
-numpy==1.26.4
-pandas==2.2.2
-matplotlib==3.9.1
+numpy==2.4.6
+pandas==3.0.5
+matplotlib==3.11.0
 
-# --- To open the notebook ---
-# Not needed if you use VS Code or the Jupyter that ships with Anaconda.
-notebook
+# --- To run the notebook in VS Code / Jupyter ---
+ipykernel==6.31.0

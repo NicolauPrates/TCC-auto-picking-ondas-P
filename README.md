@@ -28,12 +28,14 @@ TCC/
     run_logger.py        stores each run in its own folder, never overwriting
     external_data.py     reads and aligns external datasets
     eval_external.py     generalization test on dataset_2
+    evaluate_splits.py   every metric on train, test and external, CNN vs. classical
     Manual_pickings.csv  the labels (hand-marked arrival times)
     dataset/             49,213 CSVs — download from "Releases" (see below)
     dataset_2/           16 external traces (different material)
     cache/               generated automatically on the 1st run (not shipped)
     runs/                results of every training run performed
     external_evaluation/ results of the external test
+    evaluation/          train / test / external metrics, CNN vs. classical
 
   references/            papers (PDFs) and reading notes
   text/                  drafts of the thesis sections
@@ -54,6 +56,11 @@ Each training run has a folder under `code/runs/`. Inside it:
 The file **`code/runs/_ablation_table.csv`** gathers every run side by side — it
 is the overall comparison table.
 
+The folder **`code/evaluation/<date>__all_splits/`** holds the full comparison
+of the reference models against the classical methods on the **training**,
+**test** and **external** sets — `metrics_tables.txt` is the readable version,
+`metrics.csv` the one for spreadsheets.
+
 ---
 
 ## RUNNING the project
@@ -68,18 +75,21 @@ is the overall comparison table.
 
 ### 1. Install Python and the dependencies
 
-Requires **Python 3.12** with the packages listed in `requirements.txt`. The
-simplest route is to install **Anaconda**
-(https://www.anaconda.com/download), which already ships numpy, pandas and
-matplotlib. Then, in a terminal:
+Requires **Python 3.11** with the packages listed in `requirements.txt` (the
+project's official environment is a conda environment named `ia_petroleo`).
+With **Anaconda** or **Miniconda** installed
+(https://www.anaconda.com/download), in a terminal:
 
 ```
+conda create -n ia_petroleo python=3.11
+conda activate ia_petroleo
 pip install -r requirements.txt
 ```
 
 ### 2. Open the main panel
 
-Open `code/TCC_Training.ipynb` in **Jupyter** or **VS Code**.
+Open `code/TCC_Training.ipynb` in **VS Code** (or Jupyter) and select the
+`ia_petroleo` kernel.
 
 ### 3. Run the cells top to bottom
 
@@ -103,16 +113,16 @@ runs as you like.
 
 If running produces an error saying **Python was not found** (or a Microsoft
 Store window opens), it is because the `python` command points to a broken
-Windows shortcut. Use the full path to the Anaconda interpreter. Example
+Windows shortcut. Use the full path to the environment's interpreter. Example
 (adjust the user name):
 
 ```
-& "C:\Users\YOUR_USER\anaconda3\python.exe" script.py
+& "C:\Users\YOUR_USER\anaconda3\envs\ia_petroleo\python.exe" script.py
 ```
 
 Inside Jupyter/VS Code this usually does not happen, as long as the selected
-kernel is the Anaconda one. `CLAUDE.md` covers this and other technical points
-in detail.
+kernel is `ia_petroleo`. `CLAUDE.md` covers this and other technical points in
+detail.
 
 ---
 
@@ -121,12 +131,22 @@ in detail.
 All metrics are in **microseconds (µs)** — the physical marking error.
 
 - **MAE** — mean absolute error. Lower is better.
-- **RMSE** — similar, but penalizes large errors more; the gap between RMSE and
+- **MSE** — mean squared error (in µs²); penalizes large errors quadratically.
+- **RMSE** — the square root of the MSE, back in µs; the gap between RMSE and
   MAE indicates how heavy the tail of severe errors is.
 - **MedAE** — the median error. Comparing it with the MAE shows the weight of
   the bad cases.
+- **R²** — coefficient of determination. 1 is perfect, 0 is no better than
+  always answering the average pick, and **negative means worse than that**. It
+  is relative to how much the true picks vary in each set, so it cannot be
+  compared across sets: on the external test the picks vary by only 0.71 µs and
+  every method's R² comes out strongly negative.
 - **≤1 µs** — fraction of traces marked with an error below 1 µs (in practice,
   how often the method avoids manual review).
+
+MAPE (percentage error) is deliberately not used: the picks are times relative
+to the trigger, many of them negative or close to zero, so a percentage error is
+undefined.
 
 The central argument of the work: the classical methods are precise *when they
 work*, but fail badly on a minority of traces; the neural network's gain lies in

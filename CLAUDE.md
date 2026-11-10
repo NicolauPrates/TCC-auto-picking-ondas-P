@@ -12,17 +12,26 @@ NETWORKS*.
 
 ## Environment — read before running anything
 
-**The interpreter is `C:\Users\Pinguim\anaconda3\python.exe`.** Calling `python`
+**The official environment is the conda env `ia_petroleo`** — the one VS Code
+uses as the notebook kernel since 2026-11. Its interpreter is
+`C:\Users\Pinguim\anaconda3\envs\ia_petroleo\python.exe`. Calling `python`
 directly **fails**: PATH resolves to the Microsoft Store stub, which exits with
 an error asking for installation. `conda` is not on PATH either (it lives at
 `C:\Users\Pinguim\anaconda3\Scripts\conda.exe`).
 
 ```powershell
-& "C:\Users\Pinguim\anaconda3\python.exe" script.py
+& "C:\Users\Pinguim\anaconda3\envs\ia_petroleo\python.exe" script.py
 ```
 
-Python 3.12.3 · TensorFlow 2.18.1 · Keras 3.10.0 · CPU training (no GPU).
-Scripts outside `code/` need `sys.path.insert(0, r"C:\TCC\code")`.
+Python 3.11.16 · TensorFlow 2.21.0 · Keras 3.15.1 · NumPy 2.4.6 · pandas 3.0.5 ·
+matplotlib 3.11.0 · CPU training (no GPU). Scripts outside `code/` need
+`sys.path.insert(0, r"C:\TCC\code")`.
+
+The Anaconda **base** env (`anaconda3\python.exe`, Keras 3.10) is legacy: it
+trained the July runs but cannot load checkpoints saved by Keras 3.15 (pitfall 8).
+Moving to `ia_petroleo` was verified to change nothing: the train/val/test split
+is bit-identical under NumPy 1.26 and 2.4, CNN predictions agree to < 1e-5 µs and
+the classical picks are identical.
 
 The **GitHub CLI** is at `C:\Program Files\GitHub CLI\gh.exe` and is **not on
 PATH** in tool shells — call it by its full path.
@@ -51,6 +60,7 @@ C:\TCC\
     run_logger.py        self-describing record of each run
     external_data.py     reading/alignment of external datasets
     eval_external.py     generalization evaluation on dataset_2
+    evaluate_splits.py   every metric on train/test/external, CNN vs classical
     TCC_Training.ipynb   main control panel
     Manual_pickings.csv  training labels (49,213 rows)
     dataset/             49,213 CSVs                    [not versioned]
@@ -58,6 +68,7 @@ C:\TCC\
     cache/               waveforms_f32.npy, 469 MB      [not versioned]
     runs/                one folder per training run
     external_evaluation/ results of the dataset_2 test
+    evaluation/          train/test/external metric tables (evaluate_splits.py)
     figures/             dataset-level figures
     artifacts/           legacy of the 2-epoch runs (before run_logger)
   references/
@@ -179,12 +190,16 @@ relitigated:
    as an arrival: MAE 5.03 µs against 0.38 µs when filling with noise taken from
    the trace itself.
 
-8. **The notebook kernel is not the Anaconda base environment.** The run of
-   2026-11-07 was saved with **Keras 3.15.1**, while `anaconda3\python.exe` has
-   Keras 3.10.0 and cannot load that checkpoint (`HeNormal` gained
-   `input_axes`/`output_axes`). `eval_external.py` skips unloadable checkpoints
+8. **Run everything in `ia_petroleo`, not in the base env.** The 2026-11-07 run
+   was saved with **Keras 3.15.1**; the base env's Keras 3.10 cannot load it
+   (`HeNormal` gained `input_axes`/`output_axes`). Keras 3.15 does load the July
+   checkpoints saved by 3.10. `eval_external.py` skips unloadable checkpoints
    with a warning. Check `metadata.json` inside a `.keras` file to see which
    Keras saved it.
+
+9. **Never compute train-set metrics through the training generator.** It
+   shifts every trace randomly (augmentation) and shuffles; build a
+   `WaveformDataset(..., training=False)` instead, as `evaluate_splits.py` does.
 
 ---
 
@@ -194,23 +209,54 @@ relitigated:
 - **Units always in µs**, never in samples or normalized values.
 - Figures saved as **PNG 300 dpi + vector PDF** via `save_fig()`.
 - Ablations: change **one** variable at a time and keep `seed=42`.
+- **Metrics** (all from `baselines.pick_metrics`): MAE, MSE (µs²), RMSE, MedAE,
+  bias, R² (standard, 1 − SS_res/SS_tot) and hit rates ≤0.5/1/2/5 µs.
+  **No MAPE** — decided with the author: picks are relative to the trigger, many
+  negative or near zero, so a percentage error is undefined.
+- R² is relative to each set's own label spread and **not comparable across
+  sets**; on the external test (0.71 µs label range) it is strongly negative for
+  every method — not a bug.
 
 ---
 
-## Current state (2026-08-23)
+## Current state (2026-11-10)
 
-Pipeline complete and validated. **Both 60-epoch runs have been executed** (both
-with `normalization="peak"`; the only difference between them is the window).
+Pipeline complete and validated. **Reference models** (both
+`normalization="peak"`; the only difference is the window):
+
+- **window [−30, 60]: `runs/2026-11-07_1233__window_m30_60`** — trained in
+  `ia_petroleo`. It is an exact reproduction of `2026-07-22_1914__window_m30_60`
+  (identical metrics to 6 decimals), which it replaces as the reference.
+- **whole trace: `runs/2026-07-30_1936__full_trace`**.
 
 ### Test-set results (7,383 traces, identical for every method)
 
-| method | MAE | MedAE | RMSE | bias | ≤1 µs | ≤2 µs |
-|---|---|---|---|---|---|---|
-| **CNN whole trace** | **0.862** | **0.315** | 3.040 | +0.043 | **82.1%** | 91.3% |
-| CNN window [−30,60] | 0.917 | 0.371 | 3.246 | +0.090 | 79.5% | 90.8% |
-| Hybrid STA/LTA→AIC | 3.323 | 0.500 | 16.61 | +1.822 | 72.2% | 84.3% |
-| STA/LTA | 4.514 | 1.300 | 17.46 | +3.575 | 36.8% | 66.2% |
-| AIC (whole trace) | 57.89 | 61.40 | 65.21 | +57.50 | 8.9% | 10.5% |
+| method | MAE | MSE | RMSE | MedAE | bias | R² | ≤1 µs | ≤2 µs |
+|---|---|---|---|---|---|---|---|---|
+| **CNN whole trace** | **0.862** | **9.24** | **3.040** | **0.315** | +0.043 | **0.754** | **82.1%** | 91.3% |
+| CNN window [−30,60] | 0.917 | 10.54 | 3.246 | 0.371 | +0.090 | 0.719 | 79.5% | 90.8% |
+| Hybrid STA/LTA→AIC | 3.323 | 275.8 | 16.61 | 0.500 | +1.822 | −6.35 | 72.2% | 84.3% |
+| STA/LTA | 4.514 | 304.7 | 17.46 | 1.300 | +3.575 | −7.12 | 36.8% | 66.2% |
+| AIC (whole trace) | 57.89 | 4253 | 65.21 | 61.40 | +57.50 | −112 | 8.9% | 10.5% |
+
+### Train / test / external (`evaluate_splits.py`, `evaluation/2026-11-10_1811__all_splits/`)
+
+| method | MAE train | MAE test | MAE external | R² train | R² test |
+|---|---|---|---|---|---|
+| CNN whole trace | 0.676 | 0.862 | 0.382 (B) / 1.507 (A) | 0.854 | 0.754 |
+| CNN window | 0.832 | 0.917 | 1.043 (B) / 3.284 (A) | 0.789 | 0.719 |
+| Hybrid | 3.529 | 3.323 | 7.088 | −6.92 | −6.35 |
+| STA/LTA | 4.695 | 4.514 | 1.403 | −7.65 | −7.12 |
+| AIC | 58.24 | 57.89 | 81.49 | −116 | −112 |
+
+- **Overfitting is moderate:** whole trace 0.676 → 0.862 µs from train to test
+  (R² 0.854 → 0.754); window 0.832 → 0.917 µs. Train metrics measure
+  overfitting, not quality.
+- **The classical pickers score the same on train and test** (never fitted), which
+  confirms the test set is representative of the training distribution.
+- **Classical R² is strongly negative** (worse than always answering the mean),
+  driven by their catastrophic failures — the same story RMSE tells.
+- External R² is negative for everyone (−4 for the best CNN): 0.71 µs label range.
 
 ### Training cost
 
@@ -242,9 +288,10 @@ behaviour, not a failure.
 
 ---
 
-## External test on `dataset_2` (2026-08-23)
+## External test on `dataset_2` (2026-08-23, re-run 2026-11-10 in ia_petroleo)
 
-Run with `eval_external.py`. **Result with an important caveat.**
+Run with `eval_external.py --runs <ids>`. Figure E1 now also shows the three
+classical picks. **Result with an important caveat.**
 
 - **What worked:** with no alignment correction at all, the network had a bias
   of **−0.006 µs** and **did not fire on the electrical transient in any of the
@@ -260,6 +307,10 @@ Run with `eval_external.py`. **Result with an important caveat.**
   model's precision** (MAE 0.86 µs). The set has no statistical power to assess
   precision — any method with ~0.9 µs resolution fails to resolve differences of
   0.05 µs.
+- **Why the hybrid fails here (MAE 7.09 µs), visible in figure E1:** on the R01
+  traces it picks at ~1 µs, inside the electrical transient. The 5 µs guard only
+  protects its STA/LTA stage; the AIC refinement window is shifted backwards
+  (1.5 × refine_us = 30 µs) and reaches into the transient.
 
 **How to report it in the thesis:** the model localizes the arrival on new
 material (bias ≈ 0, no correction), but these 16 traces do not allow assessing

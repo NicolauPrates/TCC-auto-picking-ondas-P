@@ -4,8 +4,10 @@ eval_external.py
 Evaluates the already-trained models on an EXTERNAL dataset (`dataset_2/`),
 measuring generalization to material and acquisition different from training.
 
-Run with:
-    & "C:\\Users\\Pinguim\\anaconda3\\python.exe" eval_external.py
+Run with (ia_petroleo environment):
+    & "C:\\Users\\Pinguim\\anaconda3\\envs\\ia_petroleo\\python.exe" eval_external.py `
+        --runs 2026-11-07_1233__window_m30_60 2026-07-30_1936__full_trace
+Without `--runs`, every run under runs/ that has a model.keras is evaluated.
 
 Two configurations are reported, and the distinction between them is the result:
 
@@ -47,11 +49,54 @@ from baselines import aic_pick, hybrid_pick, pick_metrics, sta_lta_pick
 RUNS = "runs"
 OUTPUT = os.path.join("external_evaluation", "dataset_2")
 GUARD_US = 5.0        # ignores the electrical transient at t~0 for classical methods
+TRAINING_MEDIAN_PICK_US = 1.4   # median of the training labels (see CLAUDE.md)
+
+# Colours shared with figure 09 and the trace plots, so a method keeps the same
+# colour in every figure of the thesis.
+METHOD_STYLE = {
+    "STA/LTA": dict(color="#2b6cb0", ls="-.", lw=1.1),
+    "AIC":     dict(color="#7c3aed", ls=":",  lw=1.3),
+    "Hybrid":  dict(color="#d97706", ls=(0, (3, 1, 1, 1, 1, 1)), lw=1.2),
+}
 
 
 # --------------------------------------------------------------------------- #
-def load_runs(base: str = RUNS) -> list[dict]:
-    """Read the summary.json files and return each trained model's real config."""
+def delay_correction(true_picks: np.ndarray) -> float:
+    """Delta that moves the median external arrival onto the training median.
+
+    A single value for all traces — a system-delay calibration, not a
+    per-trace fit (configuration B).
+    """
+    return float(np.median(true_picks) - TRAINING_MEDIAN_PICK_US)
+
+
+def classical_on_external(base, par: dict) -> dict:
+    """The three classical pickers on the RAW external traces.
+
+    No grid alignment and no fabricated region are needed (they do not depend
+    on a fixed input length); the `GUARD_US` guard skips the electrical
+    transient at t~0, which would otherwise trigger STA/LTA immediately.
+    """
+    out = {"STA/LTA": [], "AIC": [], "Hybrid": []}
+    for i in range(len(base)):
+        x = base.raw[i][None, :]
+        t0 = float(base.times[i][0])
+        out["STA/LTA"].append(sta_lta_pick(x, par["par_sta_us"], par["par_lta_us"],
+                                           par["par_threshold"], t0=t0,
+                                           guard_us=GUARD_US))
+        out["AIC"].append(aic_pick(x, t0=t0))
+        out["Hybrid"].append(hybrid_pick(x, par["par_sta_us"], par["par_lta_us"],
+                                         par["par_threshold"], par["par_refine_us"],
+                                         t0=t0, guard_us=GUARD_US))
+    return {k: np.asarray([float(np.ravel(p)[0]) for p in v]) for k, v in out.items()}
+
+
+def load_runs(base: str = RUNS, only: list[str] | None = None) -> list[dict]:
+    """Read the summary.json files and return each trained model's real config.
+
+    `only` restricts the result to the given run ids (in that order); an id that
+    does not exist raises, rather than being silently ignored.
+    """
     runs = []
     for name in sorted(os.listdir(base)):
         sj = os.path.join(base, name, "summary.json")
@@ -76,7 +121,15 @@ def load_runs(base: str = RUNS) -> list[dict]:
             "normalization": data.get("normalization"),
             "input_length": data.get("input_length"),
             "source_mae": test.get("mae_us"),
+            "baselines": d["sections"].get("BASELINES", {}),
+            "data": data,                 # full DATA section (seed, fractions...)
         })
+    if only:
+        by_id = {r["id"]: r for r in runs}
+        missing = [i for i in only if i not in by_id]
+        if missing:
+            raise SystemExit(f"run(s) not found or without model.keras: {missing}")
+        runs = [by_id[i] for i in only]
     return runs
 
 
@@ -121,9 +174,9 @@ def evaluate_models(runs, models, delta: float, fill: str = "noise") -> dict:
 
 
 # --------------------------------------------------------------------------- #
-def main():
+def main(only: list[str] | None = None):
     os.makedirs(OUTPUT, exist_ok=True)
-    runs = load_runs()
+    runs = load_runs(only=only)
 
     print("=" * 80)
     print("TRAINED MODELS AVAILABLE  (config read from summary.json)")
@@ -144,37 +197,18 @@ def main():
     print("\n" + "=" * 80)
     print("CLASSICAL METHODS on the raw trace")
     print("=" * 80)
-    with open(os.path.join(RUNS, runs[0]["id"], "summary.json"),
-              encoding="utf-8") as f:
-        par = json.load(f)["sections"]["BASELINES"]
+    par = runs[0]["baselines"]
     print(f"  parameters calibrated during training: sta={par['par_sta_us']} "
           f"lta={par['par_lta_us']} thr={par['par_threshold']} "
           f"refine={par['par_refine_us']}")
     print(f"  {GUARD_US:g} us guard to ignore the electrical transient at t~0")
-
-    cls = {}
-    for name, fn in [("STA/LTA", "sl"), ("AIC", "aic"), ("Hybrid", "hyb")]:
-        picks = []
-        for i in range(len(base)):
-            x = base.raw[i][None, :]
-            t0 = float(base.times[i][0])
-            if fn == "sl":
-                p = sta_lta_pick(x, par["par_sta_us"], par["par_lta_us"],
-                                 par["par_threshold"], t0=t0, guard_us=GUARD_US)
-            elif fn == "aic":
-                p = aic_pick(x, t0=t0)
-            else:
-                p = hybrid_pick(x, par["par_sta_us"], par["par_lta_us"],
-                                par["par_threshold"], par["par_refine_us"],
-                                t0=t0, guard_us=GUARD_US)
-            picks.append(float(np.ravel(p)[0]))
-        cls[name] = np.asarray(picks)
+    cls = classical_on_external(base, par)
 
     # ---------------- CNN in both configurations ----------------------------
     # Delta that moves the median arrival (19.22 us) to the training median
     # (1.4 us). It is a single value for all 16 traces — a delay calibration,
     # not a per-trace fit.
-    DELTA = float(np.median(true) - 1.4)
+    DELTA = delay_correction(true)
 
     print("\n" + "=" * 80)
     print(f"CONFIGURATION A — DIRECT (delta = 0)")
@@ -254,7 +288,7 @@ def main():
     ref = min(runs, key=lambda r: r["source_mae"])
     print(f"\nreference model for the figures: {ref['label']} "
           f"(source-test MAE {ref['source_mae']:.3f} us)")
-    trend = make_figures(base, predA[ref["id"]], predB[ref["id"]])
+    trend = make_figures(base, predA[ref["id"]], predB[ref["id"]], cls)
     write_record(base, runs, ref, predA, predB, DELTA, trend, fill_mae)
 
     print(f"\nresults saved to {os.path.abspath(OUTPUT)}")
@@ -264,10 +298,13 @@ def main():
 # --------------------------------------------------------------------------- #
 # Figures and run record
 # --------------------------------------------------------------------------- #
-def make_figures(base, pA: np.ndarray, pB: np.ndarray) -> dict:
+def make_figures(base, pA: np.ndarray, pB: np.ndarray, cls: dict) -> dict:
     """E1 (all 16 traces) and E2 (physical trend of the R01 stress series).
 
-    Returns the trend correlations, which also go into the run record.
+    E1 shows, besides the manual and CNN picks, the three classical picks
+    (`cls`); a pick outside the plotted window is marked by an arrow at the
+    edge with its value. Returns the trend correlations, which also go into the
+    run record.
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -280,29 +317,45 @@ def make_figures(base, pA: np.ndarray, pB: np.ndarray) -> dict:
     os.makedirs(figdir, exist_ok=True)
     true = base.picks
 
-    # ---- E1: every external trace with the manual and CNN picks
-    fig, axes = plt.subplots(4, 4, figsize=(16, 10), sharex=True)
+    # ---- E1: every external trace with the manual, CNN and classical picks
+    XLIM = (-2.0, 45.0)
+    fig, axes = plt.subplots(4, 4, figsize=(16, 10.5), sharex=True)
     for i, ax in enumerate(axes.ravel()):
         t, a = base.times[i], base.raw[i]
         ax.plot(t, a / max(np.abs(a).max(), 1e-9), lw=0.5, color="#334155")
-        ax.axvline(true[i], color="crimson", lw=1.4)
+        ax.axvspan(-1, 3, color="#94a3b8", alpha=0.25)
+        ax.axvline(true[i], color="crimson", lw=1.5)
         ax.axvline(pA[i], color="#059669", lw=1.4, ls="--")
-        ax.axvline(pB[i], color="#d97706", lw=1.4, ls=":")
-        ax.axvspan(-1, 3, color="#7c3aed", alpha=0.12)
-        ax.set_xlim(-2, 45)
+        ax.axvline(pB[i], color="#059669", lw=1.4, ls=":")
+        n_off = 0
+        for name, style in METHOD_STYLE.items():
+            p = float(cls[name][i])
+            if XLIM[0] <= p <= XLIM[1]:
+                ax.axvline(p, **style)
+            else:                                    # outside: arrow at the edge
+                right = p > XLIM[1]
+                ax.text(XLIM[1] - 0.5 if right else XLIM[0] + 0.5,
+                        0.93 - 0.13 * n_off,
+                        f"{name} {'→' if right else '←'} {p:.0f} µs",
+                        transform=ax.get_xaxis_transform(),
+                        ha="right" if right else "left", va="top", fontsize=5.5,
+                        color=style["color"], fontweight="bold")
+                n_off += 1
+        ax.set_xlim(*XLIM)
         ax.set_title(f"{ext.short_label(base.names[i])}  ({true[i]:.2f} µs)",
                      fontsize=7)
         ax.tick_params(labelsize=6)
     for ax in axes[-1]:
         ax.set_xlabel("Time (µs)", fontsize=7)
     handles = [
-        plt.Line2D([], [], color="crimson", lw=1.4, label="manual pick"),
+        plt.Line2D([], [], color="crimson", lw=1.5, label="manual pick"),
         plt.Line2D([], [], color="#059669", lw=1.4, ls="--", label="CNN (A, direct)"),
-        plt.Line2D([], [], color="#d97706", lw=1.4, ls=":", label="CNN (B, corrected)"),
-        plt.Rectangle((0, 0), 1, 1, color="#7c3aed", alpha=0.12,
+        plt.Line2D([], [], color="#059669", lw=1.4, ls=":", label="CNN (B, corrected)"),
+        *[plt.Line2D([], [], label=name, **style) for name, style in METHOD_STYLE.items()],
+        plt.Rectangle((0, 0), 1, 1, color="#94a3b8", alpha=0.25,
                       label="electrical transient"),
     ]
-    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=9,
+    fig.legend(handles=handles, loc="lower center", ncol=7, fontsize=8.5,
                bbox_to_anchor=(0.5, -0.01))
     fig.suptitle("External test — 16 traces of new material "
                  "(A01 aluminium standard, R01 rock sample)", y=0.995)
@@ -402,4 +455,9 @@ def write_record(base, runs, ref, predA, predB, delta, trend, fill_mae):
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser(description="External-test evaluation on dataset_2.")
+    ap.add_argument("--runs", nargs="+", metavar="RUN_ID",
+                    help="run folders under runs/ to evaluate (default: all)")
+    main(only=ap.parse_args().runs)

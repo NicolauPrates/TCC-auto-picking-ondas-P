@@ -223,14 +223,36 @@ def hybrid_pick(
 # Metrics and tuning
 # --------------------------------------------------------------------------- #
 def pick_metrics(y_pred: np.ndarray, y_true: np.ndarray) -> dict:
-    """The same metrics used for the CNN, for a direct comparison."""
-    err = np.asarray(y_pred, np.float64) - np.asarray(y_true, np.float64)
+    """The same metrics used for the CNN, for a direct comparison.
+
+    mae_us     mean absolute error (us)
+    mse_us2    mean squared error (us^2) — penalizes large errors quadratically
+    rmse_us    sqrt(MSE), back in us; the gap RMSE - MAE measures the tail weight
+    medae_us   median absolute error (us) — the typical error, immune to the tail
+    bias_us    mean signed error (us); positive = picks too late
+    r2         coefficient of determination, 1 - SS_res / SS_tot, with SS_tot
+               taken around the mean of the true picks. R2 = 1 is perfect, 0 is
+               no better than always predicting that mean, and NEGATIVE means
+               worse than that constant. It is relative to the spread of the
+               labels: on a set whose picks barely vary (the external test, a
+               0.71 us range) even a small error drives R2 strongly negative.
+    acc_*us    fraction of picks within the tolerance
+
+    MAPE is deliberately absent: the picks are times relative to the trigger,
+    so many are negative or close to zero and a percentage error is undefined.
+    """
+    yt = np.asarray(y_true, np.float64)
+    err = np.asarray(y_pred, np.float64) - yt
     a = np.abs(err)
+    mse = float((err ** 2).mean())
+    ss_tot = float(((yt - yt.mean()) ** 2).sum())
     return {
         "mae_us": float(a.mean()),
-        "rmse_us": float(np.sqrt((err ** 2).mean())),
+        "mse_us2": mse,
+        "rmse_us": float(np.sqrt(mse)),
         "medae_us": float(np.median(a)),
         "bias_us": float(err.mean()),
+        "r2": float(1.0 - (err ** 2).sum() / ss_tot) if ss_tot > 0 else float("nan"),
         "acc_0p5us": float((a <= 0.5).mean()),
         "acc_1us": float((a <= 1.0).mean()),
         "acc_2us": float((a <= 2.0).mean()),
