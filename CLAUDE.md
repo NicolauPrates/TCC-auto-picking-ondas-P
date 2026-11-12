@@ -61,6 +61,7 @@ C:\TCC\
     external_data.py     reading/alignment of external datasets
     eval_external.py     generalization evaluation on dataset_2
     evaluate_splits.py   every metric on train/test/external, CNN vs classical
+    label_checks.py      trigger-level test, geometric bound, window-vs-whole subset
     TCC_Training.ipynb   main control panel
     Manual_pickings.csv  training labels (49,213 rows)
     dataset/             49,213 CSVs                    [not versioned]
@@ -94,6 +95,21 @@ C:\TCC\
 
 Pick distribution: median 1.4 µs; 98% within [−14, +14]; **heavy tail** out to
 +135.2 µs. It is that tail which justifies Huber instead of MSE.
+
+**Source (cite it — licence CC BY 4.0):** Guo, Vanorio & Ding (2024), Stanford
+Digital Repository — waveforms doi:10.25740/zq638ms9681, picks
+doi:10.25740/mz374gr4108; described in Guo, Vanorio & Ding (2025, *Rock Mech.
+Rock Eng.* 58:3073–3091), who trained AE-PNet (modified PhaseNet) on the same
+data. The local copy came by e-mail from the first author and has 49,213
+waveforms; the repository and the paper say 49,212.
+
+**Time origin (checked by `label_checks.py`, 2026-11-11):** t = 0 is the
+acquisition trigger (0.5 V, positive slope), **common to all channels of an
+event**: 59.8% of the waveforms never reach 0.5 V; 13.8% cross it at t = 0
+(the triggering channel — 99.7% of their picks ≤ 0, median −2.4 µs); the rest
+have median +2.2 µs. Geometric bound d_max/V_P = 55.5 mm / 3.151 km/s
+(V_P from Ding et al. 2023) = 17.6 µs: 0.62% of picks above it (impossible for
+the triggering event), 0.53% below −17.6 µs.
 
 ⚠️ **The labels CSV header contains a typo**: `"P-wave arrrival relative to
 trigger time (microsecond)"` — with three `r`. `data_loader._find_pick_column()`

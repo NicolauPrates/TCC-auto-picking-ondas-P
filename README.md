@@ -29,6 +29,7 @@ TCC/
     external_data.py     reads and aligns external datasets
     eval_external.py     generalization test on dataset_2
     evaluate_splits.py   every metric on train, test and external, CNN vs. classical
+    label_checks.py      checks on the time origin (trigger) of the labels
     Manual_pickings.csv  the labels (hand-marked arrival times)
     dataset/             49,213 CSVs — download from "Releases" (see below)
     dataset_2/           16 external traces (different material)

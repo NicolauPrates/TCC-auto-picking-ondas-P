@@ -1,0 +1,77 @@
+{
+  "id": "2026-11-11_2030__label_checks",
+  "tag": "label_checks",
+  "start": "2026-11-11T20:30:01",
+  "end": "2026-11-11T20:30:02",
+  "duration_s": 1,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.11.16",
+      "system": "Windows 10"
+    },
+    "SETUP": {
+      "sources": "trigger level and specimen: Guo, Vanorio & Ding (2025); V_P: Ding, Clark & Vanorio (2023)",
+      "specimen_mm": "L = 49.45, D = 25.14",
+      "d_max_mm": 55.47361625133159,
+      "vp_reference_km_s": 3.151,
+      "t0_index": 500,
+      "crossing_tolerance_main_us": 0.2,
+      "files": "geometric_bound.csv, figures/T1_picks_by_trigger_crossing.*"
+    },
+    "TRIGGER CROSSINGS": {
+      "n_waveforms": 49213,
+      "trigger_level_v": 0.5,
+      "frac_max_reaches_level": 0.4020482392863674,
+      "frac_never_reaches_level": 0.5979517607136325,
+      "frac_up_cross_at_t0_pm0.0us": 0.1340905858208197,
+      "frac_up_cross_at_t0_pm0.2us": 0.13787007498018816,
+      "frac_up_cross_at_t0_pm1.0us": 0.1522971572551968,
+      "frac_down_cross_at_t0_pm0.2us": 0.005526994899721618,
+      "frac_first_up_cross_at_t0_pm0.2us": 0.13709792128096235,
+      "frac_up_cross_before_t0": 0.01209030134314104,
+      "median_peak_v": 0.4021874964237213,
+      "crossing_at_t0_n": 6785,
+      "crossing_at_t0_median_pick_us": -2.4000000953674316,
+      "crossing_at_t0_frac_pick_le_0": 0.9969049373618276,
+      "crossing_at_t0_frac_pick_gt_0": 0.0030950626381724394,
+      "crossing_at_t0_p01_pick_us": -14.747999839782715,
+      "crossing_at_t0_p99_pick_us": -0.30000001192092896,
+      "no_crossing_at_t0_n": 42428,
+      "no_crossing_at_t0_median_pick_us": 2.200000047683716,
+      "no_crossing_at_t0_frac_pick_le_0": 0.29944847742057135,
+      "no_crossing_at_t0_frac_pick_gt_0": 0.7005515225794287,
+      "no_crossing_at_t0_p01_pick_us": -13.899999618530273,
+      "no_crossing_at_t0_p99_pick_us": 14.699999809265137
+    },
+    "GEOMETRIC BOUND": {
+      "bound_us_at_vp_reference": 17.605082910609838,
+      "n_picks_above_bound": 305,
+      "frac_picks_above_bound": 0.006197549427996668,
+      "n_picks_below_minus_bound": 259,
+      "frac_picks_below_minus_bound": 0.005262837055249629,
+      "frac_picks_outside_bound": 0.011460386483246297
+    },
+    "WINDOW VS WHOLE TRACE (TEST)": {
+      "runs_compared": "2026-07-30_1936__full_trace vs 2026-11-07_1233__window_m30_60",
+      "inside_definition_us": "[-28, 58]",
+      "n_outside_window": 12,
+      "all_n": 7383,
+      "all_mae_full_us": 0.8621578517159392,
+      "all_mae_window_us": 0.917227662791974,
+      "all_medae_full_us": 0.3148877620697021,
+      "all_medae_window_us": 0.3712053298950195,
+      "all_frac_window_better": 0.4442638493837194,
+      "all_frac_full_better": 0.5557361506162807,
+      "all_frac_ties": 0.0,
+      "inside_n": 7371,
+      "inside_mae_full_us": 0.7937302977845362,
+      "inside_mae_window_us": 0.8331913810449254,
+      "inside_medae_full_us": 0.3141442537307739,
+      "inside_medae_window_us": 0.3706420660018921,
+      "inside_frac_window_better": 0.44485144485144484,
+      "inside_frac_full_better": 0.5551485551485551,
+      "inside_frac_ties": 0.0
+    }
+  }
+}
