@@ -1,0 +1,88 @@
+RUN  2026-12-05_2116__dataset_3
+==============================================================================
+start                          2026-12-05 21:16:55
+end                            2026-12-05 21:16:55
+duration                       0m00s
+status                         completed
+
+--- ENVIRONMENT --------------------------------------------------------------
+python                         3.11.16
+system                         Windows 10
+
+--- EXTERNAL SET -------------------------------------------------------------
+directory                      dataset_3
+n_traces                       2
+samples                        R02 = Berea sandstone (L 70.0 mm, D 38.06 mm)
+format                         PicoScope .psdata, channel A (signal), 2006 samples at 0.1 us
+picks_us                       30.41, 25.86
+fabricated_grid_fraction       0.2
+
+--- MODEL --------------------------------------------------------------------
+run                            2026-07-30_1936__full_trace
+crop_start_us                  —
+crop_end_us                    —
+normalization                  peak
+source_test_mae_us             0.862158
+
+--- CONFIGURATIONS -----------------------------------------------------------
+A                              direct, delta = 0
+B                              delta calibrated on dataset_2 (not on these labels)
+delta_us                       17.82
+classical_guard_us             5
+classical_parameters           sta=2.0 lta=20.0 thr=5.0 refine=20.0
+
+--- CHANNELS R02 ax 2 / cf 1 MPa ---------------------------------------------
+rms_after_over_quiet           24.1615
+channel_B_mean_V               5.00085
+channel_A_range_V              0.2
+transient_peak_V               0.2
+signal_peak_V                  0.0898587
+transient_over_signal_peak     2.22572
+transient_at_full_scale        yes
+
+--- CHANNELS R02 ax 40 / cf 39 MPa -------------------------------------------
+rms_after_over_quiet           62.8948
+channel_B_mean_V               5.00162
+channel_A_range_V              5
+transient_peak_V               0.23835
+signal_peak_V                  1.4246
+transient_over_signal_peak     0.167309
+transient_at_full_scale        no
+
+--- PICKS R02 ax 2 / cf 1 MPa ------------------------------------------------
+manual_pick_us                 30.41
+CNN A (direct)_us              31.6903
+error_CNN A (direct)_us        1.28026
+CNN B (corrected)_us           31.4305
+error_CNN B (corrected)_us     1.02053
+STA/LTA_us                     31.5012
+error_STA/LTA_us               1.09121
+AIC_us                         120.201
+error_AIC_us                   89.7912
+Hybrid_us                      31.0012
+error_Hybrid_us                0.591205
+
+--- PICKS R02 ax 40 / cf 39 MPa ----------------------------------------------
+manual_pick_us                 25.86
+CNN A (direct)_us              23.0308
+error_CNN A (direct)_us        -2.82925
+CNN B (corrected)_us           25.043
+error_CNN B (corrected)_us     -0.817033
+STA/LTA_us                     26.0216
+error_STA/LTA_us               0.161601
+AIC_us                         87.6216
+error_AIC_us                   61.7616
+Hybrid_us                      26.0216
+error_Hybrid_us                0.161601
+
+--- OVER THE TWO RECORDS -----------------------------------------------------
+CNN A (direct) mae_us          2.05475
+CNN B (corrected) mae_us       0.91878
+STA/LTA mae_us                 0.626403
+AIC mae_us                     75.7764
+Hybrid mae_us                  0.376403
+CNN A (direct) bias_us         -0.774496
+CNN B (corrected) bias_us      0.101747
+STA/LTA bias_us                0.626403
+AIC bias_us                    75.7764
+Hybrid bias_us                 0.376403

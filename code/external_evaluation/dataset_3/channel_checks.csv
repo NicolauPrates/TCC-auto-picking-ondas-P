@@ -1,0 +1,3 @@
+,rms_after_over_quiet,channel_B_mean_V,channel_A_range_V,transient_peak_V,signal_peak_V,transient_over_signal_peak,transient_at_full_scale
+R02 ax 2 / cf 1 MPa,24.161543261102548,5.000850426223627,0.2,0.2,0.08985869930112614,2.225716614590409,True
+R02 ax 40 / cf 39 MPa,62.894818458058296,5.001618386874054,5.0,0.23834955900753807,1.4246040223395489,0.16730934018851756,False

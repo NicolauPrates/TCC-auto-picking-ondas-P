@@ -23,11 +23,11 @@ neighbourhood a few microseconds wide.
 --------------------------------------------------------------------------------
 2. THE MOST IMPORTANT DECISION: NO GLOBAL AVERAGE POOLING
 --------------------------------------------------------------------------------
-The standard classification-CNN recipe ends in GlobalAveragePooling, which is
-deliberately TRANSLATION-INVARIANT ("is there a cat in the image?"). Here the
-question is the opposite: "AT WHAT INSTANT is the onset?" — a LOCALIZATION task,
-which requires EQUIvariance, not INvariance. A GAP would collapse the time axis
-and destroy precisely the information we want to regress.
+A CNN built for classification usually ends in GlobalAveragePooling, which is
+deliberately TRANSLATION-INVARIANT: it tells whether a pattern is present, not
+where it is. Picking asks the opposite question, the instant of the onset. It
+is a LOCALIZATION task, which requires EQUIVARIANCE, not invariance. A GAP
+layer would collapse the time axis and destroy the information to be regressed.
 
 That is why the encoder preserves the time axis all the way through and the head
 uses Flatten: each unit of the flattened vector is anchored to a specific time
@@ -39,12 +39,17 @@ under control.
 3. HYPERPARAMETERS — RATIONALE
 --------------------------------------------------------------------------------
 * Decreasing kernels (9 -> 7 -> 5 -> 3)
-  At 10 MHz, a ~0.5-1 MHz ultrasonic wavelet has a period of 10-20 samples. A
-  9-sample kernel (0.9 us) in the first layer covers about half a cycle — enough
-  to resolve the first half-cycle, which is what defines the onset, without
-  blurring it. Deeper layers operate on an already decimated signal, where each
-  sample represents more physical time; small kernels there already cover a wide
-  receptive field, so enlarging them would only spend parameters.
+  The arrivals have a median dominant frequency of 0.23 MHz (power spectrum of
+  the 25.6 us that follow the manual pick, all 49,213 waveforms; see
+  feature_correlation.py), a period of about 4.3 us, or 43 samples at 10 MHz.
+  A 9-sample kernel (0.9 us) in the first layer spans about one fifth of that
+  period, so the first layer responds to local changes of the signal, such as
+  the onset itself, rather than to whole oscillations. Deeper layers operate on
+  an already decimated signal, where each sample represents more physical time:
+  each position of the last convolutional feature map depends on 384 input
+  samples (38.4 us), about nine dominant periods, so small kernels there already
+  cover the shape of the waveform after the onset, and enlarging them would only
+  spend parameters. The kernel lengths were fixed by design, not optimized.
 
 * Increasing filters (16 -> 32 -> 64 -> 128)
   Compensates the loss of temporal resolution with an increase in "vocabulary"

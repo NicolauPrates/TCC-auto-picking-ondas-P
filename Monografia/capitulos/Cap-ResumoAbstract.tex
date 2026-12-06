@@ -1,0 +1,97 @@
+% DRAFT (2026-11-11) -- every number comes from the Results chapter.
+\begin{otherlanguage}{brazil}
+\emph{Marcação automática do tempo de chegada da onda P com redes neurais convolucionais}
+
+\begin{center}
+{\huge\textbf{\textit{\vspace*{8mm}
+}}}{\huge\par}
+\par\end{center}
+
+\begin{center}
+{\huge\textbf{\textit{Resumo\index{Resumo}}}}{\huge\par}
+\par\end{center}
+
+\begin{center}
+{\huge\textbf{\textit{\vspace*{6mm}
+}}}{\huge\par}
+\par\end{center}
+
+\lhead{Resumo}\thispagestyle{plain}\addcontentsline{toc}{chapter}{Resumo}
+
+O tempo de chegada da onda compressional (P) é a medida básica dos estudos de
+emissão acústica (EA) gerada pelo fraturamento de rochas em ensaios de
+laboratório, mas a sua marcação manual é lenta e subjetiva diante do volume de
+dados dos experimentos atuais. Este trabalho
+desenvolve uma rede neural convolucional unidimensional (CNN 1-D) que estima o
+tempo de chegada da onda P diretamente da forma de onda bruta, por regressão, e
+a compara com três métodos clássicos (STA/LTA, AIC e um híbrido de ambos),
+calibrados e avaliados sob o mesmo protocolo. A rede foi treinada com 49.213
+formas de onda de EA marcadas manualmente, registradas durante um ensaio de
+compressão triaxial em arenito Berea, com a função de perda de Huber e uma
+arquitetura que preserva a posição temporal das feições. No conjunto de teste, a
+rede atingiu erro absoluto médio de 0,86~$\mu$s e erro absoluto mediano de
+0,31~$\mu$s, com 82\% das marcações a até 1~$\mu$s da marcação manual, contra
+3,32~$\mu$s, 0,50~$\mu$s e 72\% do melhor método clássico. O ganho está
+principalmente na robustez: a rede teve o menor erro em 69\% das formas de onda
+e evitou os erros grosseiros que dominam a raiz do erro quadrático médio dos
+métodos clássicos. Restringir a entrada a uma janela de 90~$\mu$s reduziu o tempo
+de treinamento por época por um fator de três, com um erro pouco maior (0,92
+contra 0,86~$\mu$s). Uma análise das formas de onda brutas mostrou que os
+rótulos são referidos a um \textit{trigger} comum aos canais de cada evento, o
+que explica os tempos de chegada negativos do conjunto de dados. Em um conjunto
+independente de 16 registros de outros materiais, a rede localizou a chegada sem
+viés e sem ser enganada por um transiente elétrico ausente dos dados de treino,
+embora a faixa estreita desses rótulos não tenha permitido avaliar a sua
+precisão.
+
+{\large\textbf{Palavras-chave: }}Emissão acústica; marcação do tempo de chegada;
+redes neurais convolucionais; onda P.
+\end{otherlanguage}
+
+\pagebreak{}
+
+\emph{Automatic P-wave arrival-time picking using convolutional neural networks}
+
+\begin{center}
+{\huge\textbf{\textit{\vspace*{8mm}
+}}}{\huge\par}
+\par\end{center}
+
+\begin{center}
+{\huge\textbf{\textit{Abstract\index{Abstract}}}}{\huge\par}
+\par\end{center}
+
+\begin{center}
+{\huge\textbf{\textit{\vspace*{6mm}
+}}}{\huge\par}
+\par\end{center}
+
+\lhead{Abstract}\thispagestyle{plain}\addcontentsline{toc}{chapter}{Abstract}
+
+The arrival time of the compressional (P) wave is the basic observable of
+laboratory acoustic-emission (AE) studies of rock fracture, but picking it
+manually is slow and subjective at the scale of current experiments. This work
+develops a one-dimensional convolutional neural network (1-D CNN) that estimates
+the P-wave arrival time directly from the raw waveform, by regression, and
+compares it with three classical pickers (STA/LTA, AIC and a hybrid of both),
+calibrated and evaluated under the same protocol. The network was trained on
+49,213 manually picked AE waveforms recorded during a triaxial compression test
+on Berea sandstone, with the Huber loss and an architecture that preserves the
+temporal position of the features. On the test set, the network reached a mean
+absolute error of 0.86~$\mu$s and a median absolute error of 0.31~$\mu$s, with
+82\% of the picks within 1~$\mu$s of the manual pick, against 3.32~$\mu$s,
+0.50~$\mu$s and 72\% for the best classical method. The gain lies mainly in
+robustness: the network had the smaller error on 69\% of the waveforms and
+avoided the gross errors that dominate the root-mean-square error of the
+classical pickers. Restricting the input to a 90~$\mu$s window reduced the
+training time per epoch by a factor of three, with a slightly higher error
+(0.92 against 0.86~$\mu$s). An analysis of the raw waveforms showed that the
+labels are referred to a trigger common to the channels of each event, which
+explains the negative arrival times of the dataset. On an independent set of 16
+records of other materials, the network located the arrival without bias and
+without being deceived by an electrical transient absent from the training data,
+although the narrow range of these labels did not allow its precision to be
+assessed.
+
+{\large\textbf{Keywords: }}Acoustic emission; arrival-time picking;
+convolutional neural network; P-wave.

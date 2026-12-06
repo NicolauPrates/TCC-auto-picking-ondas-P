@@ -163,9 +163,10 @@ def load_models(runs: list[dict]) -> tuple[list[dict], dict]:
     return usable, models
 
 
-def evaluate_models(runs, models, delta: float, fill: str = "noise") -> dict:
+def evaluate_models(runs, models, delta: float, fill: str = "noise",
+                    directory: str = "dataset_2") -> dict:
     """Predict with each trained model, at a given shift delta."""
-    data = ext.load("dataset_2", fill=fill, verbose=False, shift_us=delta)
+    data = ext.load(directory, fill=fill, verbose=False, shift_us=delta)
     out = {}
     for r in runs:
         out[r["id"]] = ext.predict(models[r["id"]], data, r["crop_start_us"],
@@ -358,7 +359,7 @@ def make_figures(base, pA: np.ndarray, pB: np.ndarray, cls: dict) -> dict:
     fig.legend(handles=handles, loc="lower center", ncol=7, fontsize=8.5,
                bbox_to_anchor=(0.5, -0.01))
     fig.suptitle("External test — 16 traces of new material "
-                 "(A01 aluminium standard, R01 rock sample)", y=0.995)
+                 "(A01 aluminium standard, R01 carbonate rock)", y=0.995)
     plt.tight_layout(rect=[0, 0.03, 1, 1])
     for f in ("png", "pdf"):
         fig.savefig(os.path.join(figdir, f"E1_external_traces.{f}"), dpi=300)

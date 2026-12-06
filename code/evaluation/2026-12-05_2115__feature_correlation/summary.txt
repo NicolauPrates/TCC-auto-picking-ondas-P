@@ -1,0 +1,35 @@
+RUN  2026-12-05_2115__feature_correlation
+==============================================================================
+start                          2026-12-05 21:15:57
+end                            2026-12-05 21:16:03
+duration                       0m06s
+status                         completed
+
+--- ENVIRONMENT --------------------------------------------------------------
+python                         3.11.16
+system                         Windows 10
+
+--- DATA ---------------------------------------------------------------------
+n_waveforms                    49213
+noise_window                   first 300 samples (t < -20.0 us)
+spectrum_window                256 samples from the manual pick, Hann taper
+trigger_channel_rule           +0.5 V up-crossing within +-0.2 us of t = 0
+frac_trigger_channel           0.13787
+median_dom_freq_mhz            0.234375
+median_snr_db                  24.6416
+
+--- PEARSON WITH THE PICK ----------------------------------------------------
+log10_peak_v                   -0.165116
+log10_noise_v                  -0.00994027
+snr_db                         -0.165084
+dom_freq_mhz                   -0.0188992
+peak_time_us                   0.272456
+trigger_channel                -0.313549
+
+--- SPEARMAN WITH THE PICK ---------------------------------------------------
+log10_peak_v                   -0.284976
+log10_noise_v                  -0.0231273
+snr_db                         -0.277346
+dom_freq_mhz                   -0.0100414
+peak_time_us                   0.564465
+trigger_channel                -0.437152

@@ -7,7 +7,9 @@ the model's generalization.
 Motivation
 ----------
 `dataset_2/` was acquired with a different experimental setup and on different
-material (a calibration aluminium standard and a rock sample). Testing the model
+material (a calibration aluminium standard and a carbonate rock sample); `dataset_3/` holds
+two more records from the same acquisition system, on a Berea sandstone sample
+under two stress states (`.psdata` files, see `read_psdata()`). Testing the model
 on it measures **generalization**, not performance on the source distribution —
 which is stronger evidence for the defence precisely because it is harder.
 
@@ -20,10 +22,13 @@ the thesis.
 | code | sample | records |
 |---|---|---|
 | `A01` | aluminium calibration standard, 75 mm | 4 |
-| `R01` | rock sample, length 50.22 mm, diameter 37.59 mm | 12 |
+| `R01` | carbonate rock sample, length 50.22 mm, diameter 37.59 mm | 12 |
+| `R02` | Berea sandstone, length 70.0 mm, diameter 38.06 mm (`dataset_3/`) | 2 |
 
-File names follow `<code>_axial_<MPa>_conf_<MPa>_MPa.csv` (stresses zero-padded
-so the files sort in loading order); `parse_sample_name()` decodes them.
+File names follow `<code>_axial_<MPa>_conf_<MPa>_MPa.csv` (`.psdata` in
+`dataset_3/`; stresses zero-padded so the files sort in loading order);
+`parse_sample_name()` decodes them. The `dataset_3/` files were copied from the
+originals under the coded names; the originals stay in the folder untouched.
 
 Format differences with respect to the training dataset
 -------------------------------------------------------
@@ -86,10 +91,12 @@ PICK_COL = "pick_P_us"
 
 SAMPLES = {
     "A01": "aluminium calibration standard (75 mm)",
-    "R01": "rock sample (L 50.22 mm, D 37.59 mm)",
+    "R01": "carbonate rock sample (L 50.22 mm, D 37.59 mm)",
+    "R02": "Berea sandstone (L 70.0 mm, D 38.06 mm)",
 }
 _NAME_RE = re.compile(
-    r"^(?P<code>[A-Z]\d{2})_axial_(?P<axial>[\d.]+)_conf_(?P<conf>[\d.]+)_MPa\.csv$"
+    r"^(?P<code>[A-Z]\d{2})_axial_(?P<axial>[\d.]+)_conf_(?P<conf>[\d.]+)_MPa"
+    r"\.(?:csv|psdata)$"
 )
 
 
@@ -129,16 +136,74 @@ class ExternalData:
 
 
 def read_trace(path: str) -> tuple[np.ndarray, np.ndarray]:
-    """Read one dataset_2 CSV. Returns (time_us, signal).
+    """Read one external trace (dataset_2 CSV or dataset_3 .psdata).
+    Returns (time_us, signal) for the acoustic channel (channel A).
 
-    `skiprows=[1]` discards the units line `(us),(V),(V)`; the blank line that
-    follows becomes an all-NaN row and is dropped next.
+    CSV: `skiprows=[1]` discards the units line `(us),(V),(V)`; the blank line
+    that follows becomes an all-NaN row and is dropped next.
     """
+    if path.lower().endswith(".psdata"):
+        return read_psdata(path)[SIGNAL_COL]
     df = pd.read_csv(path, skiprows=[1]).dropna(how="all")
     t = df[TIME_COL].astype(np.float64).to_numpy()
     a = df[SIGNAL_COL].astype(np.float64).to_numpy()
     ok = np.isfinite(t) & np.isfinite(a)
     return t[ok], a[ok]
+
+
+def read_psdata(path: str) -> dict:
+    """Read a PicoScope 6 `.psdata` file (the format of `dataset_3/`).
+
+    Layout, decoded from the files themselves: a 84-byte header (magic `JWWD`),
+    then one gzip member per enabled channel with the raw ADC counts
+    (little-endian int16), then 88 bytes and a final gzip member with the
+    acquisition settings as UTF-8 XML. The XML gives, for each channel, the time
+    axis (`start`, `interval`, `count`), the byte offset and compressed length of
+    its data (offsets count from the end of the header), and the input range
+    (`inputrange`, in volts) that maps +-`maxadccounts` to volts.
+
+    Returns {"Channel A": (t_us, v), "Channel B": (t_us, v), "range_V": {...}}:
+    the same channel names as the dataset_2 CSVs (2,006 samples at 0.1 us), plus
+    the full-scale input range of each channel, in volts.
+    """
+    import gzip
+    import xml.etree.ElementTree as ET
+
+    raw = open(path, "rb").read()
+    if raw[:4] != b"JWWD":
+        raise ValueError(f"not a PicoScope .psdata file: {path!r}")
+    header = 0x54
+    xml_at = raw.rfind(b"\x1f\x8b\x08")              # last gzip member = settings
+    text = gzip.decompress(raw[xml_at:]).rstrip(b"\x00")   # XML is NUL-padded
+    root = ET.fromstring(text.decode("utf-8-sig"))
+
+    buf = root.find(".//buffers/buffer")
+    ranges = {}                                      # channel index -> volts at full scale
+    max_counts = {}
+    for i, ch in enumerate(buf.find(".//channelconfig/channels")):
+        hi = float(ch.find("probesettings/range/inputrange/max/value").get("value"))
+        ranges[i] = hi
+        max_counts[i] = float(ch.find("maxadccounts").get("value"))
+
+    out = {}
+    for en in buf.find("enabledchannels"):
+        ch = int(en.find("channel").get("value"))
+        chunk = en.find("collectiontimearray/timechunk")
+        start_s = float(chunk.find("start").get("value"))
+        dt_s = float(chunk.find("interval").get("value"))
+        count = int(chunk.find("count").get("value"))
+        b = en.find("values/valuechunk/binary")
+        off = header + int(b.find("offset").get("value"))
+        n = int(b.find("compressedlength").get("value"))
+        counts = np.frombuffer(gzip.decompress(raw[off:off + n]), dtype="<i2")
+        if counts.size != count:
+            raise ValueError(f"{path}: channel {ch} has {counts.size} samples, "
+                             f"XML says {count}")
+        t_us = (start_s + np.arange(count) * dt_s) * 1e6
+        volts = counts.astype(np.float64) / max_counts[ch] * ranges[ch]
+        out[f"Channel {'AB'[ch]}"] = (t_us, volts)
+    out["range_V"] = {f"Channel {'AB'[i]}": v for i, v in ranges.items()}
+    return out
 
 
 def to_training_grid(

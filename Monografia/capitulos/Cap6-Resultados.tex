@@ -1,0 +1,566 @@
+
+\chapter{Results and Analyses\index{Results and Analyses}\label{chap:results}}
+
+\lhead{\thechapter\space - Results and Analyses}\rhead{\thepage}
+% Every number in this chapter comes from a saved record of the code repository:
+%   code/evaluation/2026-11-10_1811__all_splits/        (train/test/external metrics)
+%   code/evaluation/2026-11-11_2030__label_checks/      (same-subset comparison)
+%   code/external_evaluation/2026-11-10_1812__dataset_2/ and dataset_2/*.csv
+%   code/runs/<run>/summary.txt                         (training and comparison)
+
+This chapter presents the training of the two configurations of the network
+(Section~\ref{sec:res_training}), their performance on the test set and the
+comparison with the classical pickers (Sections~\ref{sec:res_test}
+and~\ref{sec:res_classical}), the evidence of overfitting
+(Section~\ref{sec:res_overfitting}), the effect of the input window
+(Section~\ref{sec:res_window}), an analysis of the largest errors
+(Section~\ref{sec:worst_cases}) and the evaluation on the two external datasets
+(Sections~\ref{sec:res_external} and~\ref{sec:res_external_2}). Unless stated otherwise, the figures refer to
+the whole-trace model, which had the lowest test error.
+
+\section{Training}\label{sec:res_training}
+
+Both configurations were trained for at most 60 epochs, and both were stopped
+earlier by the early-stopping rule of Section~\ref{sec:training}, which is its
+intended behaviour: the whole-trace model ran 54 epochs, with the best
+validation MAE (0.844~$\mu$s) at epoch 42, and the cropped-window model ran 46
+epochs, with the best validation MAE (0.905~$\mu$s) at epoch 34. The weights of
+the best epoch were restored in both cases. Figures~\ref{fig:learning_curves}
+and~\ref{fig:learning_curves_window} show the learning curves.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/learning_curves_full_trace.pdf}
+    \caption{Learning curves of the whole-trace model: (top) Huber loss, (middle)
+    MAE and (bottom) validation hit rates within 0.5, 1 and 2~$\mu$s. The dashed
+    line marks the epoch with the lowest validation MAE (epoch 42), whose weights
+    were kept.}\label{fig:learning_curves}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/learning_curves_window.pdf}
+    \caption{Learning curves of the cropped-window model: (top) Huber loss,
+    (middle) MAE and (bottom) validation hit rates within 0.5, 1 and 2~$\mu$s.
+    The dashed line marks the epoch with the lowest validation MAE (epoch 34),
+    whose weights were kept.}\label{fig:learning_curves_window}
+\end{figure}
+
+In every epoch of both runs the training MAE is higher than the validation MAE.
+This is not a sign of underfitting: the training metrics are computed during
+training, with dropout active and on randomly shifted inputs, whereas the
+validation metrics are computed on the unmodified waveforms with the full
+network. Evaluated in order and without augmentation, the training set gives a
+lower MAE than the test set (Section~\ref{sec:res_overfitting}).
+
+Table~\ref{tab:training_cost} compares the cost of the two configurations. The
+times refer to two runs trained with the same earlier version of the libraries
+(Section~\ref{sec:instruments}), so that they are directly comparable. The
+reference cropped-window model, retrained with the version listed in that
+section, reproduced the same metrics at 17.5~s per epoch.
+
+\begin{table}[H]
+    \caption{Training cost of the two input configurations, on a CPU.}\label{tab:training_cost}
+    \centering
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|r|r|r}
+        \hline
+        & \textbf{Whole trace} & \textbf{Window $[-30, 60]~\mu$s} & \textbf{Ratio} \\
+        \hline
+        Input length (samples)   & 2,500   & 900     & 2.78 \\
+        Parameters               & 447,761 & 242,961 & 1.84 \\
+        Epochs run (best)        & 54 (42) & 46 (34) & - \\
+        Time per epoch (s)       & 51.4    & 16.3    & 3.15 \\
+        Training time (min)      & 46.3    & 12.5    & 3.70 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\section{Performance on the Test Set}\label{sec:res_test}
+
+Table~\ref{tab:test_metrics} gathers every metric of Section~\ref{sec:metrics}
+for the two networks and the three classical pickers on the 7,383 waveforms of
+the test set, which are the same for every method.
+
+\begin{table}[H]
+    \caption{Metrics on the test set (7,383 waveforms). MAE, MedAE, RMSE and
+    bias in $\mu$s; MSE in $\mu$s$^2$; hit rates $H(\tau)$ in \%.}\label{tab:test_metrics}
+    \centering
+    \footnotesize
+    \setlength\tabcolsep{3.5pt}
+    \renewcommand\arraystretch{1.2}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{l|r|r|r|r|r|r|r|r|r|r}
+        \hline
+        \textbf{Method} & \textbf{MAE} & \textbf{MedAE} & \textbf{RMSE} &
+        \textbf{MSE} & \textbf{Bias} & $\bm{R^2}$ & $\bm{H(0.5)}$ &
+        $\bm{H(1)}$ & $\bm{H(2)}$ & $\bm{H(5)}$ \\
+        \hline
+        CNN, whole trace   & \textbf{0.862} & \textbf{0.315} & \textbf{3.040} & \textbf{9.24} & $+0.043$ & \textbf{0.754} & \textbf{66.1} & \textbf{82.1} & \textbf{91.3} & 97.5 \\
+        CNN, window        & 0.917  & 0.371  & 3.246  & 10.54   & $+0.090$  & 0.719    & 60.5 & 79.5 & 90.8 & \textbf{97.6} \\
+        Hybrid STA/LTA$\to$AIC & 3.323  & 0.500  & 16.608 & 275.8   & $+1.822$  & $-6.35$  & 52.1 & 72.2 & 84.3 & 93.1 \\
+        STA/LTA            & 4.514  & 1.300  & 17.456 & 304.7   & $+3.575$  & $-7.11$  & 11.1 & 36.8 & 66.2 & 86.1 \\
+        AIC (whole trace)  & 57.888 & 61.400 & 65.212 & 4,252.6 & $+57.501$ & $-112.2$ & 6.3  & 8.9  & 10.5 & 12.3 \\
+        \hline
+        Constant (1.30~$\mu$s) & 4.074 & 3.100 & 6.131 & 37.59 & $-0.196$ & $-0.001$ & 8.9 & 16.7 & 34.8 & 72.5 \\
+        \hline
+    \end{tabular}}
+\end{table}
+
+The whole-trace network has the best value of every metric except $H(5)$, in
+which the cropped-window network is marginally better (97.6\% against 97.5\%).
+The last row of Table~\ref{tab:test_metrics} is the naive reference of
+Section~\ref{sec:experiments}: a constant equal to the median of the training
+labels, $1.30~\mu$s. Its MAE, 4.07~$\mu$s, is almost five times that of the
+network, and only 16.7\% of its picks fall within 1~$\mu$s, against 82.1\% for
+the network, so the network does not reach its precision by predicting the
+typical value of the labels. The constant is, however, a demanding reference
+for the classical pickers: its MAE is lower than that of STA/LTA, and its RMSE,
+6.13~$\mu$s, is lower than that of every classical method, because a constant
+never makes an error of tens of microseconds.
+Its MAE of 0.862~$\mu$s corresponds, at
+$V_P = 3.15$~km/s, to about 2.7~mm, and its MedAE of 0.315~$\mu$s to about
+1~mm; 82\% of its picks lie within 1~$\mu$s of the manual pick. Its bias,
+$+0.04~\mu$s, is less than half a sample. Figure~\ref{fig:error_diagnosis} shows
+the structure of its errors: the predictions follow the manual picks along the
+whole range, the error distribution has a sharp peak at zero, and the largest
+errors concentrate on picks far from the bulk of the distribution, where the
+training data are scarce.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/error_diagnosis_full_trace.pdf}
+    \caption{Errors of the whole-trace network on the test set: (top) predicted
+    versus manual pick; (middle) distribution of the error, clipped to
+    $\pm 10~\mu$s; (bottom) absolute error versus manual pick, in logarithmic
+    scale.}\label{fig:error_diagnosis}
+\end{figure}
+
+The gap between the metrics is informative in itself. For the network, the RMSE
+(3.04~$\mu$s) is 3.5 times the MAE, and the MAE is 2.7 times the MedAE: most
+waveforms are picked with sub-microsecond precision, and a small fraction of
+large errors dominates the squared metrics. For normally distributed errors the
+ratio RMSE/MAE would be $\sqrt{\pi/2} \approx 1.25$, and for Laplacian errors
+$\sqrt{2} \approx 1.41$ --- the two cases in which, according to
+\citeonline{hodson2022}, the RMSE and the MAE are, respectively, the optimal
+measures. The ratio of 3.5 observed here reveals a tail much heavier than that
+of either distribution, and it justifies reporting both metrics together with
+the MedAE and the hit rates. Figure~\ref{fig:sample_predictions} shows six waveforms
+drawn at random from the test set, with the picks of every method.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{imagens/sample_predictions_full_trace.pdf}
+    \caption{Six waveforms drawn at random from the test set, with the manual
+    pick and the picks of the whole-trace network and of the classical methods.
+    AIC picks outside the plotted interval are indicated at the top right of
+    each panel.}\label{fig:sample_predictions}
+\end{figure}
+
+\section{Comparison with the Classical Pickers}\label{sec:res_classical}
+
+Each classical picker fails in the way anticipated in
+Section~\ref{sec:classical} (Figure~\ref{fig:method_comparison}).
+
+\begin{itemize}
+    \item \textbf{STA/LTA} is late in a systematic way: its bias is
+    $+3.575~\mu$s and its MedAE, 1.3~$\mu$s, is four times that of the network.
+    This is the structural delay of the method, measured: the ratio only
+    crosses the threshold after enough energy has entered the short window. In
+    the random sample of Figure~\ref{fig:sample_predictions}, the STA/LTA pick
+    falls after the manual pick in five of the six waveforms.
+
+    \item \textbf{AIC applied to the whole trace} fails on most waveforms (MAE of
+    57.9~$\mu$s, only 8.9\% of picks within 1~$\mu$s). This is a limitation of
+    the method rather than of the implementation: over a 250~$\mu$s record, the
+    global minimum of Equation~\eqref{eq:aic} is displaced to the decay of the
+    wavelet, where the trace returns to the noise level
+    (Figure~\ref{fig:characteristic_functions}). The dependence of AIC on the
+    analysed window is also visible in the literature on the same dataset: when
+    \citeonline{guo2025} applied the AIC picker to 55~$\mu$s slices cut around
+    the manual pick, its mean absolute residual was between 0.72 and
+    0.75~$\mu$s. Neither number describes AIC alone; both describe AIC together
+    with the choice of its window, and the two are not comparable.
+
+    \item \textbf{The hybrid STA/LTA$\to$AIC} is the best classical method and
+    reveals the central contrast of this work. Its MedAE, 0.500~$\mu$s, is
+    competitive --- when STA/LTA finds the right event, AIC refines it well ---,
+    but its RMSE is 16.6~$\mu$s, more than five times that of the network: on a minority of
+    waveforms STA/LTA triggers on the wrong part of the record, and the error is
+    then of tens of microseconds.
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/method_comparison.pdf}
+    \caption{Comparison of the methods on the test set: (top) cumulative hit
+    rate as a function of the tolerance; (middle) MAE and MedAE, in logarithmic
+    scale; (bottom) distribution of the errors, with the axis limited to
+    $\pm 5~\mu$s. The boxes span the first and third quartiles and the whiskers
+    the 5th and 95th percentiles. Most AIC errors exceed $+5~\mu$s, so its box
+    lies entirely above the axis; its median and quartiles are given in the
+    panel.}\label{fig:method_comparison}
+\end{figure}
+
+The comparison waveform by waveform makes the contrast explicit. The
+whole-trace network had a smaller error than the hybrid method on 69.2\% of the
+test waveforms. Where it won, it reduced the error by 3.92~$\mu$s on average;
+where it lost, it increased the error by only 0.83~$\mu$s on average. For the
+cropped-window network, the figures are 66.3\%, 4.07~$\mu$s and 0.87~$\mu$s.
+The gain of the network therefore lies less in the easy waveforms, on which the
+hybrid method is already precise, than in \textit{not failing badly} on the
+difficult ones: it is a gain in robustness.
+
+The coefficients of determination tell the same story from a different angle.
+The networks explain 75\% and 72\% of the variance of the manual picks, whereas
+the three classical methods have strongly negative values of $R^2$: their
+squared errors exceed the spread of the labels themselves, so that always
+answering the mean pick of the test set ($R^2 = 0$) would score better. The
+cause is the catastrophic errors of a minority of waveforms, the same that
+inflate their RMSE.
+
+\section{Overfitting}\label{sec:res_overfitting}
+
+Table~\ref{tab:train_test} compares the metrics on the training set, read in
+order and without augmentation, with those on the test set.
+
+\begin{table}[H]
+    \caption{Metrics on the training set (34,449 waveforms) and on the test set
+    (7,383 waveforms). MAE and RMSE in $\mu$s.}\label{tab:train_test}
+    \centering
+    \small
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|r|r|r|r|r|r}
+        \hline
+        & \multicolumn{2}{c|}{\textbf{MAE}} & \multicolumn{2}{c|}{\textbf{RMSE}} &
+        \multicolumn{2}{c}{$\bm{R^2}$} \\
+        \textbf{Method} & \textbf{Train} & \textbf{Test} & \textbf{Train} &
+        \textbf{Test} & \textbf{Train} & \textbf{Test} \\
+        \hline
+        CNN, whole trace       & 0.676  & 0.862  & 2.301  & 3.040  & 0.854    & 0.754 \\
+        CNN, window            & 0.832  & 0.917  & 2.767  & 3.246  & 0.789    & 0.719 \\
+        Hybrid STA/LTA$\to$AIC & 3.529  & 3.323  & 16.948 & 16.608 & $-6.92$  & $-6.35$ \\
+        STA/LTA                & 4.695  & 4.514  & 17.717 & 17.456 & $-7.65$  & $-7.11$ \\
+        AIC (whole trace)      & 58.240 & 57.888 & 65.267 & 65.212 & $-116.4$ & $-112.2$ \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The networks are moderately overfitted: the MAE grows from 0.676 to
+0.862~$\mu$s between the training and the test set for the whole-trace model,
+and from 0.832 to 0.917~$\mu$s for the cropped-window model, which has fewer
+parameters and a smaller gap. The training metrics measure this gap, not the
+quality of the model, which is given by the test set. The classical pickers,
+which have no parameters fitted to the training set, score close values on both
+sets; this confirms that the test set is representative of the
+distribution of the training data.
+
+\section{Effect of the Input Window}\label{sec:res_window}
+
+On the full test set the whole-trace model is better than the cropped-window
+model by 0.055~$\mu$s of MAE (Table~\ref{tab:test_metrics}). Part of this
+difference is structural: 12 test waveforms (0.16\%) have picks outside the
+cropped window and cannot be predicted by the cropped model. Restricted to the
+7,371 test waveforms whose pick lies inside the window, the MAE is 0.794~$\mu$s
+for the whole-trace model and 0.833~$\mu$s for the cropped-window model --- a
+difference of 0.04~$\mu$s, about 5\% --- and the MedAE is 0.314 and
+0.371~$\mu$s. The cropped-window model had the smaller error on 44.5\% of these
+waveforms.
+
+The advantage of the whole trace is therefore real but small, and it has a
+price: 84\% more parameters and 3.15 times more time per epoch
+(Table~\ref{tab:training_cost}). For a laboratory that must process the
+waveforms of many experiments, the cropped window offers the better balance
+between accuracy and cost, provided that the window is chosen to contain the
+arrivals of interest --- a choice that depends on the label distribution of the
+experiment and that must be revised if the acquisition changes.
+
+\section{The Largest Errors}\label{sec:worst_cases}
+
+Figure~\ref{fig:worst_cases} shows the six test waveforms with the largest
+errors of the whole-trace network. They are not all failures of the network.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{imagens/worst_predictions_full_trace.pdf}
+    \caption{The six test waveforms with the largest absolute errors of the
+    whole-trace network, with the manual pick and the picks of every method
+    (values in the legends).}\label{fig:worst_cases}
+\end{figure}
+
+\begin{itemize}
+    \item In five of the six waveforms the manual pick lies outside the
+    geometric bound of $\pm 17.6~\mu$s derived in
+    Section~\ref{sec:time_origin} ($+126.1$, $+135.2$, $-44.9$, $-41.4$ and
+    $+32.9~\mu$s). Three of them ($+126.1$, $+135.2$ and $+32.9~\mu$s) are
+    later than the bound and, therefore, cannot be the P-wave of the event that
+    triggered the recording.
+
+    \item In the first two waveforms a weak arrival is visible near the
+    trigger, and a much stronger event arrives more than 100~$\mu$s later. The
+    manual pick and AIC mark the strong late event; the network, STA/LTA and the
+    hybrid method mark the early one. In the first waveform the three agree
+    within 0.6~$\mu$s ($-1.97$, $-2.00$ and $-2.50~\mu$s).
+
+    \item In the fourth waveform the manual pick is at $-41.4~\mu$s, near the
+    beginning of the record, while the network, STA/LTA and the hybrid method
+    agree within 1.1~$\mu$s on an arrival at about $+12~\mu$s.
+
+    \item The last waveform is a genuine failure of the network: the manual
+    pick ($+1.6~\mu$s) is confirmed by the three classical methods, which agree
+    with it within 1.3~$\mu$s, whereas the network places the arrival at
+    $+36.9~\mu$s.
+\end{itemize}
+
+When the network and the classical methods agree on an arrival that differs
+from the manual pick, and the manual pick violates the geometric bound, the
+most plausible reading is that the label refers to another event of the
+record, not that the network failed. The classical methods are not independent
+of each other, since the hybrid method refines the STA/LTA pick, but they reach
+their picks from the waveform alone, through characteristic functions with a
+few parameters calibrated on the validation set, and not by learning from the
+manual picks as the network does. These waveforms inflate the RMSE of the
+network and lower its $R^2$, and they illustrate why a robust loss function was
+used for training. Since the uncertainty of the manual picks of this dataset is
+not known, the metrics of this chapter measure the agreement with the analyst,
+which is not necessarily the agreement with the true arrival.
+
+\section{Evaluation on the External Dataset}\label{sec:res_external}
+
+Table~\ref{tab:external} summarizes the results on the 16 external waveforms,
+for the two configurations of Section~\ref{sec:external_protocol} and for the
+classical pickers, together with the constant predictor that assigns the
+median external pick (19.22~$\mu$s) to every waveform.
+Figure~\ref{fig:external_traces} shows the 16 waveforms with the picks.
+
+\begin{table}[H]
+    \caption{Metrics on the external dataset (16 waveforms). MAE, MedAE, RMSE
+    and bias in $\mu$s; $H(1)$ in \%. The interval is the 95\% bootstrap
+    confidence interval of the MAE.}\label{tab:external}
+    \centering
+    \footnotesize
+    \setlength\tabcolsep{4pt}
+    \renewcommand\arraystretch{1.2}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{l|r|c|r|r|r|r|r}
+        \hline
+        \textbf{Method} & \textbf{MAE} & \textbf{95\% CI} & \textbf{MedAE} &
+        \textbf{RMSE} & \textbf{Bias} & $\bm{R^2}$ & $\bm{H(1)}$ \\
+        \hline
+        CNN, whole trace, A (direct)    & 1.507 & [1.01, 2.15]  & 1.161  & 1.915  & $-0.006$ & $-80.1$     & 37.5 \\
+        CNN, whole trace, B (corrected) & 0.382 & [0.25, 0.52]  & 0.389  & 0.475  & $-0.199$ & $-3.98$     & 100.0 \\
+        CNN, window, A (direct)         & 3.284 & [1.13, 6.00]  & 0.503  & 6.018  & $-2.952$ & $-799.2$    & 62.5 \\
+        CNN, window, B (corrected)      & 1.043 & [0.28, 2.08]  & 0.324  & 2.134  & $-0.645$ & $-99.6$     & 81.3 \\
+        STA/LTA                            & 1.403 & [0.91, 2.06]  & 1.446  & 1.805  & $+1.403$ & $-71.0$     & 25.0 \\
+        AIC (whole trace)                  & 81.490 & [76.2, 86.6] & 80.426 & 82.151 & $+81.490$ & $-149{,}109$ & 0.0 \\
+        Hybrid STA/LTA$\to$AIC             & 7.088 & [2.69, 11.57] & 0.576  & 11.182 & $-6.597$ & $-2{,}762$  & 56.3 \\
+        \hline
+        Constant (19.22~$\mu$s)            & 0.189 & -             & -      & -      & -        & -           & 100.0 \\
+        \hline
+    \end{tabular}}
+\end{table}
+
+\begin{sidewaysfigure}
+    \centering
+    \includegraphics[width=\textwidth]{imagens/external_traces.pdf}
+    \caption{The 16 external waveforms (A01: aluminium standard; R01: carbonate rock
+    sample), with the manual pick, the picks of the whole-trace network in
+    configurations A and B, and the classical picks. Each panel title gives the
+    axial and confining stresses and the manual pick. The grey band marks the
+    electrical transient near $t = 0$; AIC picks outside the plotted interval
+    are indicated at the top right of each panel.}\label{fig:external_traces}
+\end{sidewaysfigure}
+
+\subsection{What Worked}
+
+In configuration A, which uses no information from the external labels, the
+whole-trace network located the arrival on a new material and with a new
+acquisition setup. Its bias was $-0.006~\mu$s without any correction, all its
+16 picks lie within 5~$\mu$s of the manual pick, and it did not fire on the
+electrical transient near $t = 0$ in any waveform --- its earliest prediction
+was 14.26~$\mu$s --- although that transient, about eleven times stronger than
+the noise, never appeared in the training data. Its error is essentially
+scatter: with the mean error subtracted, the MAE is unchanged (1.51~$\mu$s),
+whereas for STA/LTA it falls from 1.40 to 0.66~$\mu$s, because most of the
+error of STA/LTA is its structural delay. In terms of MAE, the network in
+configuration A and STA/LTA are tied: their confidence intervals overlap widely,
+and 16 waveforms do not separate them. The cropped-window network was less
+robust in configuration A (MAE 3.28~$\mu$s): it picked several waveforms too
+early, and in one of them it fired on the transient.
+
+Configuration B shifts every waveform by $\Delta = 17.82~\mu$s, so that the
+arrivals fall where the training labels are concentrated. The MAE of the
+whole-trace network falls to 0.382~$\mu$s, every pick lies within 1~$\mu$s, and
+the standard deviation of the error drops from 1.98 to 0.45~$\mu$s, 4.4 times
+smaller. The improvement does not depend on the exact value of $\Delta$
+(Table~\ref{tab:delta}): for any shift between 10 and 35~$\mu$s, the MAE of the
+whole-trace network stays between 0.44 and 0.58~$\mu$s, whereas that of the
+cropped-window network oscillates between 0.73 and 3.13~$\mu$s. The result also
+shows that differences of a few hundredths of a microsecond are not meaningful
+on this set: a change of only 0.02~$\mu$s in the shift moves the MAE from 0.38 to
+0.44~$\mu$s.
+
+\begin{table}[H]
+    \caption{MAE ($\mu$s) of the networks on the external dataset as a function
+    of the shift $\Delta$ applied to the waveforms.}\label{tab:delta}
+    \centering
+    \small
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|r|r|r|r|r|r|r|r|r}
+        \hline
+        $\bm{\Delta}$ \textbf{($\mu$s)} & 0 & 5 & 10 & 14 & 17.8 & 20 & 25 & 30 & 35 \\
+        \hline
+        Whole trace & 1.507 & 0.897 & 0.533 & 0.466 & 0.436 & 0.581 & 0.474 & 0.477 & 0.503 \\
+        Window      & 3.284 & 2.137 & 2.306 & 3.134 & 1.278 & 1.057 & 0.729 & 0.819 & 0.881 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The way the missing pre-trigger region is filled also matters. With the region
+filled with zeros instead of noise taken from the waveform itself, the MAE of
+the whole-trace network in configuration B rises from 0.38 to 5.02~$\mu$s, and
+that of the cropped-window network from 1.04 to 9.55~$\mu$s: the step created at
+the boundary of the filled region is read by the network as an onset. Together,
+the two configurations show that the main obstacle to applying the network to
+these data was not the new material but the different time origin of the records,
+a direct consequence of the sensitivity of the architecture to absolute position
+(Section~\ref{sec:architecture}).
+
+\subsection{What Did Not Work}
+
+Three limitations prevent these results from being read as a measure of
+precision.
+
+\begin{itemize}
+    \item \textbf{The constant predictor beats every method.} Assigning
+    19.22~$\mu$s to every waveform gives an MAE of 0.189~$\mu$s, half that of
+    the best network. The manual picks span only 0.71~$\mu$s (from 18.81 to
+    19.52~$\mu$s), less than the MAE of the network on the test set
+    (0.86~$\mu$s): any method with a resolution of this order cannot resolve
+    differences of a few hundredths of a microsecond between waveforms. For the
+    same reason, $R^2$ is negative for every method, $-3.98$ for the best one.
+
+    \item \textbf{The physical trend is not reproduced.} Along the twelve records
+    of sample R01, the manual picks decrease as the axial stress increases
+    (correlation coefficient $r = -0.960$), as expected from the stiffening of
+    the rock. The predictions of the network in configuration B follow this
+    trend only weakly ($r = -0.389$; Figure~\ref{fig:external_trend}).
+
+    \item \textbf{Configuration B uses the labels.} The shift $\Delta$ was
+    computed from the median of the external picks, a mild form of information
+    leakage; the classical methods, which do not depend on absolute position,
+    received no correction. Configuration B is therefore a diagnosis of the
+    origin of the errors, not an independent result; the generalization result
+    is that of configuration A.
+\end{itemize}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/external_physical_trend.pdf}
+    \caption{Sample R01 under increasing axial stress: (top) manual picks,
+    predictions of the whole-trace network in configuration B and the constant
+    predictor; (bottom) predicted versus manual pick.}\label{fig:external_trend}
+\end{figure}
+
+The classical methods also show their characteristic failures on this set
+(Figure~\ref{fig:external_traces}). STA/LTA picked every waveform late, as on
+the test set. AIC applied to the whole trace picked all the waveforms in the
+coda (the decaying tail of scattered and reflected energy that follows the
+direct arrival), between 84 and 114~$\mu$s. The hybrid method failed in a way that did not
+appear on the test set: on six of the twelve R01 records it picked the arrival at
+about 1~$\mu$s, inside the electrical transient. The 5~$\mu$s guard at the
+beginning of the trace protects only its STA/LTA stage; the AIC refinement
+window starts $1.5\,r = 30~\mu$s before the coarse pick and therefore reaches
+back into the transient.
+
+In summary, the external test shows that the model locates the arrival on new
+material, without bias and without being deceived by an artefact it had never
+seen, but these 16 waveforms do not allow its precision to be assessed. That
+would require an external set whose arrivals are spread over tens of
+microseconds, rather than concentrated within 0.7~$\mu$s. Whether the network
+reads the arrival in the waveform or reproduces the timing of the setup is
+tested in Section~\ref{sec:res_external_2}, on a longer specimen whose arrivals
+come later.
+
+\section{Evaluation on the Second External Dataset}\label{sec:res_external_2}
+
+% Values from code/external_evaluation/2026-12-05_2116__dataset_3/ and
+% code/external_evaluation/dataset_3/predictions_per_trace.csv
+Table~\ref{tab:external_2} gives the picks and the errors of every method on the
+two records of the second external set (Section~\ref{sec:external_data_2}), and
+Figure~\ref{fig:external_2_traces} shows the records with the picks.
+
+\begin{table}[H]
+    \caption{Picks and errors on the second external dataset (sample R02, Berea
+    sandstone), in $\mu$s. The error is the pick minus the manual pick; the MAE
+    is the mean of the two absolute errors.}\label{tab:external_2}
+    \centering
+    \small
+    \setlength\tabcolsep{5pt}
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|r|r|r|r|r}
+        \hline
+        & \multicolumn{2}{c|}{\textbf{2 / 1 MPa}} & \multicolumn{2}{c|}{\textbf{40 / 39 MPa}} & \\
+        \textbf{Method} & \textbf{Pick} & \textbf{Error} & \textbf{Pick} &
+        \textbf{Error} & \textbf{MAE} \\
+        \hline
+        Manual                          & 30.41  & -         & 25.86 & -         & - \\
+        CNN, whole trace, A (direct)    & 31.69  & $+1.28$   & 23.03 & $-2.83$   & 2.05 \\
+        CNN, whole trace, B (corrected) & 31.43  & $+1.02$   & 25.04 & $-0.82$   & 0.92 \\
+        STA/LTA                         & 31.50  & $+1.09$   & 26.02 & $+0.16$   & 0.63 \\
+        AIC (whole trace)               & 120.20 & $+89.79$  & 87.62 & $+61.76$  & 75.78 \\
+        Hybrid STA/LTA$\to$AIC          & 31.00  & $+0.59$   & 26.02 & $+0.16$   & 0.38 \\
+        \hline
+        Constant (19.22~$\mu$s)         & 19.22  & $-11.19$  & 19.22 & $-6.64$   & 8.92 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/external_dataset3_traces.pdf}
+    \caption{The two records of the second external dataset (sample R02, Berea
+    sandstone), in full (left) and around the manual pick (right), with the
+    manual pick, the picks of the whole-trace network in configurations A and B
+    and the classical picks. Amplitudes are normalized by the peak after the
+    first 5~$\mu$s, so the electrical transient (grey band) is clipped in the
+    2~MPa record; picks outside a panel are indicated at its
+    edge.}\label{fig:external_2_traces}
+\end{figure}
+
+In configuration A, without any correction, the network located the arrival in
+both records, with errors of $+1.28$ and $-2.83~\mu$s, and it did not fire on the
+electrical transient, which in the 2~MPa record is larger than the acoustic
+signal. The two manual picks lie well above the 99th percentile of the training
+labels ($13.9~\mu$s, Section~\ref{sec:dataset}), in a region where the network
+saw few examples. In configuration B, the shift of $17.82~\mu$s computed for the
+first external set places the arrivals at 12.59 and $8.04~\mu$s on the time grid
+of the network, and the errors fall to $+1.02$ and $-0.82~\mu$s, an MAE of
+0.92~$\mu$s, close to the MAE of the network on the test set (0.862~$\mu$s).
+Unlike configuration B on the first external set, this shift was not computed
+from the labels of the records being evaluated.
+
+The classical pickers behaved as on the test set. STA/LTA picked both records
+late, by 1.09 and $0.16~\mu$s, and AIC applied to the whole trace picked both in
+the coda, at 120.2 and $87.6~\mu$s. The hybrid method, which picked six R01
+records of the first external set inside the electrical transient, picked both
+records of this set within $0.6~\mu$s of the manual pick and had the smallest
+MAE (0.38~$\mu$s).
+
+This set also tests whether the network reads the arrival in the waveform or
+only reproduces the timing of the acquisition setup. The R02 specimen is
+70.0~mm long, against 50.22~mm for sample R01, and its arrivals come 6.6 and
+$11.2~\mu$s after the median of the first external set, acquired with the same
+setup. A picker that had learned only the setup and answered that median
+($19.22~\mu$s) for every record would have an MAE of 8.92~$\mu$s (last row of
+Table~\ref{tab:external_2}). The network in configuration B, with the shift
+computed on the first set, followed the later arrivals and reached an MAE of
+0.92~$\mu$s.
+
+From 2 to 40~MPa of axial stress, the manual pick moves $4.55~\mu$s earlier.
+Every method except AIC also places the arrival of the 40~MPa record earlier:
+by $8.66~\mu$s for the network in configuration A, $6.39~\mu$s in
+configuration B, $5.48~\mu$s for STA/LTA and $4.98~\mu$s for the hybrid
+method. With two records, these results show that the network and the
+classical pickers find the arrival in this sample and setup, but they do not
+allow the methods to be ranked.

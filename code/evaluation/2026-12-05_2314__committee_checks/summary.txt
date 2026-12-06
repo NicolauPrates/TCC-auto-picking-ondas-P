@@ -1,0 +1,61 @@
+RUN  2026-12-05_2314__committee_checks
+==============================================================================
+start                          2026-12-05 23:14:53
+end                            2026-12-05 23:14:56
+duration                       0m02s
+status                         completed
+
+--- ENVIRONMENT --------------------------------------------------------------
+python                         3.11.16
+system                         Windows 10
+
+--- DUPLICATES ---------------------------------------------------------------
+n_waveforms                    49213
+n_duplicate_groups             7
+n_waveforms_in_groups          14
+n_unique_waveforms             49206
+duplicate_ids                  6746=6754; 6747=6755; 6748=6756; 6749=6757; 6750=6758; 6752=6759; 6753=6760
+duplicates_in_test             0
+groups_across_splits           2
+
+--- PICKS IN THE NOISE RESERVOIR ---------------------------------------------
+reservoir_samples              300
+reservoir_end_us               -20
+n_picks_in_reservoir           178
+frac_picks_in_reservoir        0.00361693
+n_in_reservoir_train           133
+frac_in_reservoir_train        0.00386078
+n_in_reservoir_validation      19
+frac_in_reservoir_validation   0.00257418
+n_in_reservoir_test            26
+frac_in_reservoir_test         0.0035216
+
+--- NAIVE BASELINES, TEST SET ------------------------------------------------
+CNN whole trace | mae_us       0.862158
+CNN whole trace | rmse_us      3.04015
+CNN whole trace | medae_us     0.314888
+CNN whole trace | acc_1us      0.820669
+constant = training median (1.30 us) | mae_us 4.07443
+constant = training median (1.30 us) | rmse_us 6.13098
+constant = training median (1.30 us) | medae_us 3.1
+constant = training median (1.30 us) | acc_1us 0.166734
+constant = training mean (1.41 us) | mae_us 4.07259
+constant = training mean (1.41 us) | rmse_us 6.12842
+constant = training mean (1.41 us) | medae_us 3.08815
+constant = training mean (1.41 us) | acc_1us 0.162806
+Hybrid STA/LTA->AIC | mae_us   3.3227
+Hybrid STA/LTA->AIC | rmse_us  16.6081
+Hybrid STA/LTA->AIC | medae_us 0.5
+Hybrid STA/LTA->AIC | acc_1us  0.722064
+
+--- NAIVE BASELINE, DATASET_3 ------------------------------------------------
+constant_us (median of dataset_2 picks) 19.22
+mae_constant_us                8.915
+mae_cnn_A_us                   2.05475
+mae_cnn_B_us                   0.91878
+errors_constant_us             -11.19; -6.64
+
+--- AUGMENTATION FIGURE ------------------------------------------------------
+example_waveform_id            164
+example_pick_us                2.3
+shifts_samples                 +80, -80 (whole); -100, +100 (window)

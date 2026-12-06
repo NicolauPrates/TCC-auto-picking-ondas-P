@@ -1,0 +1,433 @@
+
+\chapter{Development\index{Development}\label{chap:development}}
+
+\lhead{\thechapter\space - Development}\rhead{\thepage}
+
+This chapter presents what was developed in this work: the analysis of the time
+origin of the labels (Section~\ref{sec:time_origin}), the preprocessing pipeline
+(Section~\ref{sec:preprocessing}), the architecture of the network
+(Section~\ref{sec:architecture}), its training (Section~\ref{sec:training}) and
+the implementation and calibration of the classical baselines
+(Section~\ref{sec:baselines_method}).
+
+\section{Time Origin of the Labels\index{Time origin of the labels}\label{sec:time_origin}}
+
+The labels are arrival times, not travel times. In an AE experiment the origin
+time of the source is unknown (Equation~\ref{eq:ae_arrival}), and the time axis
+of each record is referred to the instant at which the acquisition was
+triggered. \citeonline{guo2025} define the trigger as the activation of one
+channel of the AE system when its waveform meets a criterion set by the user, a
+level of 0.5~V with positive slope, and record 500 samples before and 2,000
+after that instant (Section~\ref{sec:dataset}). The paper does not discuss the
+negative picks, and its model does not depend on them: AE-PNet receives 55~$\mu$s
+segments cut around the manual pick, 30~$\mu$s before it and 25~$\mu$s after,
+so the position of $t = 0$ in the record never enters the model. The paper also
+does not state whether the trigger instant is shared by all the channels of an
+event or defined separately for each channel, a distinction that changes the
+interpretation of the negative picks. It was therefore checked on the raw
+waveforms of the whole dataset:
+
+\begin{itemize}
+    \item if each channel triggered itself, every waveform would cross $+0.5$~V
+    with positive slope at $t = 0$. In fact, 59.8\% of the waveforms never reach
+    0.5~V, and only 13.8\% cross that level within $\pm 0.2~\mu$s of $t = 0$
+    (13.4\% exactly at $t = 0$);
+    \item the waveforms that do cross the level at $t = 0$ are those of the
+    channel that triggered the recording. For them, 99.7\% of the picks are
+    negative or zero, with a median of $-2.4~\mu$s: the analyst places the
+    onset before the instant at which the signal grows to 0.5~V;
+    \item for the remaining 86.2\% of the waveforms, the median pick is
+    $+2.2~\mu$s, and the 1st and 99th percentiles are $-13.9$ and
+    $+14.7~\mu$s.
+\end{itemize}
+
+\noindent The trigger is therefore common to the channels of an event, and the
+label of the waveform recorded by sensor $i$ is
+
+\begin{equation}\label{eq:label}
+    y_i = t_i - t_{\mathrm{trig}}, \qquad t_{\mathrm{trig}} = t_k + \lambda_k ,
+\end{equation}
+
+\noindent where $t_i$ is the arrival time at sensor $i$, $t_k$ is the arrival at
+the sensor $k$ that triggered the recording and $\lambda_k \ge 0$ is the time
+that its signal took to grow from the onset to the trigger level. Negative
+labels have two sources, both compatible with causality, since $t = 0$ marks an
+event of the acquisition system and not the origin of the elastic wave. On the
+triggering channel itself, $y_k = -\lambda_k \le 0$: the threshold is reached
+some time after the onset, the same structural delay that affects STA/LTA
+(Section~\ref{sec:classical}). On any other channel, $y_i < 0$ whenever the
+P-wave reached sensor $i$ before the triggering channel crossed the threshold,
+as happens, for instance, with a sensor closer to the source but with a weaker
+signal.
+Figure~\ref{fig:trigger_crossing} shows the two groups of waveforms.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/picks_by_trigger_crossing.pdf}
+    \caption{Manual picks of the 49,213 waveforms, grouped by whether the
+    waveform crosses the trigger level ($+0.5$~V, positive slope) within
+    $\pm 0.2~\mu$s of $t = 0$: (left) zoom on $[-20, +20]~\mu$s and (right)
+    full range in logarithmic scale. The dotted lines mark the geometric
+    bound $\pm d_{\max}/V_P$ of Equation~\eqref{eq:geometric_bound}.}\label{fig:trigger_crossing}
+\end{figure}
+
+The geometry of the specimen also bounds the labels. By
+Equation~\eqref{eq:ae_arrival}, the arrival times of one event at two sensors
+cannot differ by more than the travel time across the largest distance between
+two points of the specimen,
+
+\begin{equation}\label{eq:geometric_bound}
+    |t_i - t_k| \le \frac{d_{\max}}{V_P}, \qquad
+    d_{\max} = \sqrt{L^2 + D^2} = 55.5~\mathrm{mm},
+\end{equation}
+
+\noindent where $L$ and $D$ are the length and the diameter of the specimen.
+With the P-wave velocity of 3.15~km/s used by \citeonline{ding2023} to locate AE
+events in Berea sandstone tested in the same laboratory,
+$d_{\max}/V_P = 17.6~\mu$s. Since $\lambda_k \ge 0$, Equations~\eqref{eq:label}
+and~\eqref{eq:geometric_bound} imply $y_i \le d_{\max}/V_P$: a pick later than
+$17.6~\mu$s cannot be the P-wave of the event that triggered the recording.
+Such picks are 0.62\% of the dataset (305 waveforms). Another 0.53\% (259) lie
+below $-17.6~\mu$s, which would require the triggering channel to take more
+than $|y_i| - 17.6~\mu$s to reach the trigger level after its own onset. For
+velocities between 2.5 and 4.0~km/s, the fraction of picks outside
+$\pm d_{\max}/V_P$ ranges from 0.69\% to 2.06\%. Plausible explanations for
+these picks are a second AE event within the 250~$\mu$s record, picked instead
+of the first one, and labelling errors; examples appear among the largest
+errors of the network (Section~\ref{sec:worst_cases}). They form the heavy tail
+of Figure~\ref{fig:pick_distribution} and are one more reason for the robust
+loss function adopted in Section~\ref{sec:training}. The checks of this
+section are recorded in the code repository of the work
+(Section~\ref{sec:instruments}).
+
+\section{Data Preprocessing\index{Data preprocessing}\label{sec:preprocessing}}
+
+\subsection{Storage and Loading}
+
+Reading 49,213 text files at every training epoch would make text parsing the
+bottleneck of the whole process. The files were therefore converted once into a
+single contiguous binary array of single-precision floats (about 0.49~GB),
+which is accessed by memory mapping: only the waveforms of the current batch are
+read from disk, so memory consumption does not grow with the size of the
+dataset. Batches are generated on demand during training.
+
+\subsection{Amplitude Normalization}
+
+The absolute amplitude of an AE waveform depends on the energy of the source,
+on the coupling between sensor and specimen, on the amplifier gain and on the
+attenuation along the path --- factors that carry no information about the
+\textit{instant} of the arrival. Each waveform $\mathbf{x}$ was therefore
+divided by its own peak absolute amplitude:
+
+\begin{equation}\label{eq:peak_norm}
+    \mathbf{x}_{\mathrm{norm}} = \frac{\mathbf{x}}{\max_n |x_n|} ,
+\end{equation}
+
+\noindent which maps the waveform to the interval $[-1, 1]$. Unlike min--max
+scaling to $[0, 1]$, this normalization preserves the zero level and the
+polarity of the signal: before the arrival the trace oscillates around zero,
+and the onset appears as a departure from it. The normalization is applied after
+the input window is cut (Section~\ref{sec:window}).
+
+\subsection{Target Definition}
+
+The target of the network is the arrival time in microseconds, without
+normalization. This choice has three advantages: every reported error is
+directly in physical units, comparable to the sampling interval ($0.1~\mu$s);
+the threshold $\delta$ of the Huber loss acquires a physical meaning
+(Section~\ref{sec:training}); and the range of the labels is already
+numerically well conditioned for a linear output layer.
+
+\subsection{Input Window}\label{sec:window}
+
+Two input configurations were compared:
+
+\begin{itemize}
+    \item \textbf{Whole trace}: the network receives all 2,500 samples.
+    \item \textbf{Cropped window}: the network receives only the interval from
+    $-30$ to $+60~\mu$s, that is, 900 samples, or 36\% of the trace.
+\end{itemize}
+
+The cropped window is motivated by the label distribution: most of the trace
+never contains a first arrival, yet the network spends most of its computation
+on it. The window is asymmetric because the distribution is skewed to the right,
+and it keeps 99.81\% of the picks at least $2~\mu$s away from its edges. The
+remaining 94 waveforms (12 of them in the test set) have picks outside the window
+and cannot be predicted correctly by the cropped model. They were kept in the
+evaluation, since removing difficult examples would inflate the metrics
+artificially.
+
+With a cropped input, the network cannot know where the window begins on the
+absolute time axis, so its target becomes the arrival time relative to the
+window start $t_w$:
+
+\begin{equation}\label{eq:relative_target}
+    y_{\mathrm{rel}} = y - t_w ,
+\end{equation}
+
+\noindent and $t_w$ is added back to the predictions before evaluation. Since
+the offset is constant, all metrics of Section~\ref{sec:metrics} are unaffected
+and remain directly comparable between the two configurations.
+
+\subsection{Data Augmentation}
+
+During training only, each waveform was shifted in time by a random integer
+number of samples, drawn uniformly between $-100$ and $+100$
+($\pm 10~\mu$s), and its label was shifted by the same amount. This teaches the
+network that a delayed arrival must produce a delayed prediction --- the
+equivariant relation discussed in Section~\ref{sec:cnn_1d} --- and increases the
+effective diversity of the training set.
+
+In the whole-trace configuration, the samples vacated by the shift were filled
+with values drawn at random from the first 300 samples of the same waveform
+($t < -20~\mu$s), taken as background noise. Filling with zeros was avoided
+because it would create an artificial step in the signal, an edge that the
+network could mistake for an onset. A shift was discarded if it moved the pick
+to less than $0.5~\mu$s from either end of the trace.
+
+The first 300 samples are noise only when the arrival comes after them. For 178
+waveforms (0.36\% of the dataset, 133 of them in the training set) the manual
+pick lies before $-20~\mu$s, so their noise reservoir contains the onset or the
+signal that follows it, and the values used to fill a shifted copy are not pure
+noise. All of them lie below the geometric bound of $-17.6~\mu$s
+(Section~\ref{sec:time_origin}), so their labels are themselves doubtful; given
+their small number, the reservoir was kept the same for every waveform.
+
+In the cropped configuration, the shift was implemented by sliding the window
+over the complete trace, so that every sample seen by the network is real data.
+The offset was restricted so that the window stays inside the trace and the
+pick stays at least $2~\mu$s away from the window edges.
+Figure~\ref{fig:augmentation} shows both forms of augmentation on one training
+waveform.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/augmentation_example.pdf}
+    \caption{Data augmentation on one training waveform (ID 164). (a) Original
+    waveform; the grey band is the noise reservoir. (b, c) Whole-trace
+    configuration, shifted by $+8$ and $-8~\mu$s: the label moves with the
+    waveform, and the vacated edge (orange) is filled with values drawn from the
+    reservoir. (d) Cropped configuration: the $90~\mu$s window slid by $-10$
+    and $+10~\mu$s over the complete trace, as seen by the network, with the
+    position of the pick inside each window. Amplitudes are normalized by the
+    peak of the waveform.}\label{fig:augmentation}
+\end{figure}
+
+No augmentation was applied to the validation and test sets, which are always
+read in the same order.
+
+\section{Network Architecture}\label{sec:architecture}
+
+The proposed model is a 1-D CNN that maps a waveform directly to a single real
+number, the predicted arrival time. It was built with the Keras functional API and is summarized in Table~\ref{tab:architecture}. The complete architecture code is given in Appendix~\ref{ap:codigo-cnn}. 
+
+The encoder consists of four convolutional blocks. Each block applies two
+convolutional layers (Equation~\ref{eq:conv_layer}), each followed by batch
+normalization (Equation~\ref{eq:bn}) and a ReLU activation
+(Equation~\ref{eq:relu}), and ends with a max-pooling layer
+(Equation~\ref{eq:maxpool}). The number of filters doubles from block to block
+(16, 32, 64, 128), while the kernel length decreases (9, 7, 5, 3 samples) and
+the pooling factors are 4, 4, 2 and 2, for a total reduction of the time axis by
+a factor of 64. A $1 \times 1$ convolution with 64 filters then compresses the
+channels without changing the time resolution. The resulting feature maps are
+flattened and passed to a dense layer of 128 ReLU units and to a single output
+neuron with linear activation. Dropout is applied after the flattening (rate
+0.30) and after the dense layer (rate 0.20). Figure~\ref{fig:architecture}
+shows the whole-trace configuration.
+
+\begin{sidewaysfigure}
+    \centering
+    \includegraphics[width=\textwidth]{imagens/architecture.pdf}
+    \caption{Architecture of the proposed 1-D CNN in the whole-trace
+    configuration, with the size (channels $\times$ length) of each feature
+    map. In the cropped configuration the input has 900 samples and the
+    lengths scale accordingly (Table~\ref{tab:architecture}).}\label{fig:architecture}
+\end{sidewaysfigure}
+
+\begin{table}[H]
+    \caption{Architecture of the proposed 1-D CNN. Output lengths are given for
+    the whole-trace and cropped configurations.}\label{tab:architecture}
+    \centering
+    \small
+    \setlength\tabcolsep{5pt}
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|c|c|c|c|r}
+        \hline
+        \textbf{Stage} & \textbf{Kernel} & \textbf{Filters} & \textbf{Pool} &
+        \textbf{Length} & \textbf{Parameters} \\
+        \hline
+        Input                 & -   & 1   & -   & 2,500 / 900 & 0 \\
+        Block 1               & 9   & 16  & 4   & 625 / 225   & 2,576 \\
+        Block 2               & 7   & 32  & 4   & 156 / 56    & 11,008 \\
+        Block 3               & 5   & 64  & 2   & 78 / 28     & 31,232 \\
+        Block 4               & 3   & 128 & 2   & 39 / 14     & 74,752 \\
+        Bottleneck            & 1   & 64  & -   & 39 / 14     & 8,448 \\
+        Flatten, dropout 0.3  & -   & -   & -   & 2,496 / 896 & 0 \\
+        Dense, dropout 0.2    & -   & 128 & -   & 128         & 319,616 / 114,816 \\
+        Output (linear)       & -   & 1   & -   & 1           & 129 \\
+        \hline
+        \multicolumn{5}{l|}{\textbf{Total}} & \textbf{447,761 / 242,961} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The configuration follows from three properties of the dataset. The first is
+the length of the input relative to the signal: 2,500 samples, against a median
+dominant period of 43 samples (Section~\ref{sec:dataset}). Pooling by 4 in the
+first two blocks reduces the cost of the long input early, while still leaving
+about ten positions per dominant period after the first block; the smaller
+factors of the last two blocks preserve the remaining time resolution. The
+second is the spread of the labels: 98\% of the picks lie within
+$\pm 14~\mu$s, a range covered by a few positions of the last feature map, so
+the network must read where the activations occur on a coarse grid and refine
+it, which is the task of the dense head. The third is the amount of data:
+34,449 training waveforms, multiplied by the random shifts, for 447,761
+parameters, 71\% of them in the dense layer. Dropout and early stopping act on
+that layer, where the risk of overfitting is concentrated
+(Section~\ref{sec:res_overfitting}). The individual design decisions are
+justified as follows.
+
+\begin{itemize}
+    \item \textbf{Flatten instead of global average pooling.} Picking is a
+    localization problem. As discussed in Section~\ref{sec:cnn_1d}, global
+    average pooling is translation invariant and would discard the temporal
+    position that the network must estimate. The flattened vector keeps each
+    activation anchored to a time position, and the dense layer learns to read
+    where the relevant activations occur. A practical consequence is that the
+    network is sensitive to absolute position: any new data must be placed on
+    the same time grid as the training data (Section~\ref{sec:external_protocol}).
+
+    \item \textbf{Kernel lengths and receptive field.} The first kernel spans
+    $0.9~\mu$s, about one fifth of the median dominant period of the arrivals
+    ($4.3~\mu$s, Section~\ref{sec:dataset}), so the first layer responds to
+    local changes of the signal, such as the onset itself, rather than to whole
+    oscillations. Stacking the blocks enlarges the receptive field: each
+    position of the last convolutional feature map depends on 384 input samples
+    ($38.4~\mu$s), about nine dominant periods, so the network can also use the
+    shape of the waveform that follows the onset. The kernel lengths were fixed
+    by design and were not optimized in this work.
+
+    \item \textbf{Max pooling and ReLU.} The rectification followed by the
+    maximum over a block acts as a local energy detector, the same kind of
+    quantity on which STA/LTA is based. After the four poolings, each position
+    of the feature map spans $6.4~\mu$s; finer timing information is not lost,
+    because it remains encoded in the pattern of activations across the 64
+    channels, which the dense layer can decode.
+
+    \item \textbf{Batch normalization and bias.} Batch normalization is applied
+    before each activation to stabilize the training. Because it already includes
+    a learned shift ($\beta$ in Equation~\ref{eq:bn}), the convolutional layers
+    were built without bias terms. Weights were initialized with the He normal
+    scheme \cite{he2015}, suited to ReLU activations.
+
+    \item \textbf{Dropout only in the head.} Dropout in the convolutional blocks
+    would erase entire time positions, which in a localization task amounts to
+    erasing the evidence of the onset. It was therefore restricted to the dense
+    head, where most of the parameters, and hence most of the risk of
+    overfitting, are concentrated.
+
+    \item \textbf{Linear output.} The arrival time is an unbounded continuous
+    quantity; a saturating activation would compress the predictions precisely
+    in the tails of the label distribution.
+\end{itemize}
+
+\section{Training}\label{sec:training}
+
+\subsection{Loss Function}
+
+The network was trained with the Huber loss (Equation~\ref{eq:huber}) with
+$\delta = 2~\mu$s. The labels come from manual picking of nearly fifty thousand
+waveforms, so a fraction of gross labelling errors is to be expected, and the
+label distribution has a heavy tail (Figure~\ref{fig:pick_distribution}). Under
+the mean squared error (Equation~\ref{eq:mse}), the gradient grows linearly with
+the error and a few such examples can dominate the updates. The Huber loss is
+quadratic for errors below $2~\mu$s, preserving the sensitivity to small
+errors, and linear above, bounding the influence of each outlier. With the
+target in microseconds, $\delta$ has a direct physical reading: errors larger
+than $2~\mu$s are treated as possible labelling errors.%
+\footnote{The loss was implemented as a custom Keras class because, in the earlier Keras
+version used to train the whole-trace model, the built-in Huber loss does not store $\delta$ when a model is saved, and
+a reloaded model silently reverts to $\delta = 1$.}
+
+\subsection{Optimization and Stopping Criteria}
+
+The weights were optimized with Adam (Section~\ref{sec:cnn_1d}), with an initial
+learning rate of $10^{-3}$, gradient-norm clipping at 1.0 and mini-batches of 64
+waveforms. Training was monitored on the validation mean absolute error, a
+physical quantity, rather than on the validation loss. The following rules were
+applied:
+
+\begin{itemize}
+    \item the learning rate was halved whenever the validation error did not
+    improve for 5 epochs, down to a minimum of $10^{-6}$;
+    \item training was stopped when the validation error did not improve for 12
+    epochs, and the weights of the best epoch were restored;
+    \item the maximum number of epochs was 60.
+\end{itemize}
+
+\subsection{Reproducibility}
+
+All random number generators were initialized with a fixed seed. Each training
+run was recorded automatically in its own folder, together with a summary
+generated directly from the configuration objects of the code, so that the
+configuration reported for an experiment cannot differ from the one actually
+used.
+
+\section{Classical Baselines}\label{sec:baselines_method}
+
+The network was compared with the three classical pickers described in
+Section~\ref{sec:classical}: STA/LTA (Equation~\ref{eq:stalta}), AIC applied to
+the whole trace (Equation~\ref{eq:aic}) and the hybrid STA/LTA$\to$AIC. All of
+them operate on the whole waveform, without cropping.
+
+The three pickers were implemented by the author in Python, using only NumPy
+(module \texttt{baselines.py} of the code repository); no ready-made picking
+library was used. STA/LTA is the energy-ratio detector of \citeonline{allen1978},
+AIC follows the formulation of \citeonline{naoki}, and the hybrid follows the
+two-stage scheme in which AIC is applied in a window around a preliminary
+estimate of the arrival \cite{sleeman1999,zhang2003}, classified as a hybrid
+method by \citeonline{akram2016}. The averages of STA/LTA and the variances of
+AIC are computed with cumulative sums, so that each picker processes a waveform
+of $N$ samples in a time proportional to $N$. The choices specific to this
+work are the following.
+
+\begin{itemize}
+    \item \textbf{STA/LTA}: the ratio was computed on the energy $x_n^2$, with
+    both windows ending at the current sample. The first $2~\mu$s of the trace,
+    where the long-term average is not yet reliable, were ignored. The pick is
+    the first sample where the ratio exceeds the threshold $\theta$; if no
+    sample does, the sample with the largest ratio is taken, so that every
+    waveform receives a pick and no difficult case is left out of the
+    comparison.
+
+    \item \textbf{AIC}: Equation~\eqref{eq:aic} was evaluated over the whole trace
+    and its global minimum was taken as the pick.
+
+    \item \textbf{Hybrid}: the STA/LTA pick is used as a coarse estimate, and AIC
+    is applied only inside a window of length $2\,r$ around it, where $r$ is the
+    refinement half-width. Because STA/LTA tends to pick late, the window is
+    shifted backwards: it starts $1.5\,r$ before the coarse pick and ends
+    $0.5\,r$ after it.
+\end{itemize}
+
+The free parameters were calibrated on the validation set, never on the test
+set, so that the baselines received the same methodological treatment as the
+network. A grid search minimized the mean absolute error over 1,500 validation
+waveforms (those with the lowest identifiers), first for STA/LTA, with short
+windows of 0.5, 1, 2 and $3~\mu$s, long windows of 5, 10, 20 and $30~\mu$s
+(keeping only long windows more than twice as long as the short one) and
+thresholds of 2, 3, 5 and 8, a total of 60 combinations; and then for the
+refinement half-width of the hybrid, among 3, 5, 8, 12 and $20~\mu$s. The
+selected values were a short window of $2~\mu$s, a long window of $20~\mu$s, a
+threshold of 5 and a refinement half-width of $20~\mu$s.
+Figure~\ref{fig:characteristic_functions} illustrates the characteristic
+functions of the methods on one waveform of the test set.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/characteristic_functions.pdf}
+    \caption{A waveform from the test set (top), its STA/LTA ratio (middle) and
+    its AIC curve (bottom), with the manual pick and the picks of STA/LTA, AIC
+    and the hybrid method, using the calibrated parameters.}\label{fig:characteristic_functions}
+\end{figure}
+

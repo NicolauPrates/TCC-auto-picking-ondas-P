@@ -1,0 +1,15 @@
+group,waveform_id,split,manual_pick_us
+1,6746,train,-0.4
+1,6754,train,4.3
+2,6747,train,-0.6
+2,6755,train,-0.3
+3,6748,validation,-0.5
+3,6756,train,-0.6
+4,6749,validation,2.3
+4,6757,train,2.3
+5,6750,train,1.0
+5,6758,train,2.0
+6,6752,train,4.5
+6,6759,train,4.7
+7,6753,train,6.7
+7,6760,train,6.8

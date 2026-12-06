@@ -1,0 +1,450 @@
+
+\chapter{Methodology\index{Methodology}\label{chap:methodology}}
+
+\lhead{\thechapter\space - Methodology}\rhead{\thepage}
+
+This chapter describes the training and external datasets and the way the
+training data were split (Section~\ref{sec:dataset}), the experiments performed
+(Section~\ref{sec:experiments}), the metrics used to evaluate their results
+(Section~\ref{sec:metrics}) and the computational instruments used in the work
+(Section~\ref{sec:instruments}). The models and procedures developed in the
+work are presented in Chapter~\ref{chap:development}.
+
+\section{Datasets\index{Datasets}\label{sec:dataset}}
+
+This section describes the dataset used to train and test the network, the
+two independent datasets used to test its generalization
+(Sections~\ref{sec:external_data} and~\ref{sec:external_data_2}) and the way the
+training dataset was split
+(Section~\ref{sec:split}).
+
+\subsection{Experimental Setup}
+
+The waveforms used to train and evaluate the network are acoustic emission (AE)
+records obtained at the Rock Physics and Geomaterials Laboratory of Stanford
+University and published by \citeonline{guo2024waveforms} (waveforms) and
+\citeonline{guo2024picks} (manual picks) under a Creative Commons Attribution
+licence. The experiment and the manual picking are described by
+\citeonline{guo2025}, who used the same data to train the deep-learning picker
+discussed in Section~\ref{sec:dl_picking}. The copy used in this work was
+provided by the first author of the dataset, upon request.
+
+The waveforms were generated during a triaxial compression test on a cylindrical
+specimen of Berea sandstone, 25.14~mm in diameter and 49.45~mm in length. The
+specimen was loaded axially up to failure at a strain rate of
+$1.03 \times 10^{-5}$~s$^{-1}$, under a constant confining pressure of 5~MPa.
+The acoustic emissions were recorded by an array of ten PZT-5A compressional
+sensors with a resonant frequency of 1.5~MHz, connected through an Elsys AE-Amp
+pre-amplifier to an Elsys TranNET EPC acquisition module \cite{guo2025}, with
+the following specifications:
+
+\begin{itemize}
+    \item sampling rate: 10~MHz;
+    \item record length: 250~$\mu$s per waveform;
+    \item pre-trigger and post-trigger windows: 50~$\mu$s and 200~$\mu$s;
+    \item trigger: level of 0.5~V with positive slope (Section~\ref{sec:time_origin});
+    \item band-pass filtering from 5~kHz to 2~MHz, with 40~dB of pre-amplification.
+\end{itemize}
+
+\noindent The P-wave arrivals were picked manually by the authors of the
+dataset, with a software tool that they developed in MATLAB, in about 160~hours
+\cite{guo2025}.
+
+\subsection{Waveforms and Labels}\label{sec:waveforms}
+
+The dataset contains 49,213 waveforms, none of them missing, each stored as a
+text file with a time column and an amplitude column in volts. The time axis runs from $-50.0$ to $+199.9~\mu$s in steps of $0.1~\mu$s, so
+that, with a sampling frequency $f_s = 10$~MHz and a duration of 250~$\mu$s,
+every waveform is a vector of fixed length
+
+\begin{equation}\label{eq:length}
+    L = 250 \times 10^{-6}~\mathrm{s} \times 10 \times 10^{6}~\mathrm{Hz} = 2{,}500~\text{samples}.
+\end{equation}
+
+Each waveform has one label: the P-wave arrival time picked manually by an
+analyst, in microseconds. No label is missing. The labels are not measured from
+the origin of the elastic wave, which is unknown in an AE test
+(Equation~\ref{eq:ae_arrival}), but from the instant at which the acquisition
+system was triggered, as the header of the picks file states.
+\citeonline{guo2025} describe the trigger as the activation of one channel of
+the system when its waveform meets a criterion set by the user, a level of
+0.5~V crossed with positive slope, and state that each record has 500 samples
+before the trigger and 2,000 after it. The trigger is therefore at sample 500,
+which is taken as $t = 0$, and the first 50~$\mu$s of every record precede it.
+
+A pick is negative when the analyst places the onset of the P-wave in this
+pre-trigger part of the record, which happens for about 40\% of the labels
+(zero included). The reason is that the trigger is a threshold. The P-wave
+starts with a small amplitude and the signal reaches 0.5~V only some time after
+its onset, so on the channel that triggered the recording the onset, which is
+what the analyst marks, comes before $t = 0$. The other channels of the event
+share the same $t = 0$, and their picks can be negative as well.
+Section~\ref{sec:time_origin} checks this interpretation on the waveforms.
+
+The distribution of the labels, shown in Figure~\ref{fig:pick_distribution}, is
+concentrated near the trigger: the median is $1.40~\mu$s, the mean
+$1.44~\mu$s and the standard deviation $6.04~\mu$s, with 98\% of the picks
+between the 1st and 99th percentiles, $-14.1$ and $+13.9~\mu$s. It is, however,
+heavy-tailed, with extremes at $-48.5$ and $+135.2~\mu$s. This tail is relevant
+for the choice of loss function (Section~\ref{sec:training}).
+
+The repository and \citeonline{guo2025} report 49,212 manually picked
+waveforms, one fewer than the copy received; the origin of this difference
+could not be determined. A sample-by-sample comparison of all the waveforms
+found seven pairs of identical records (IDs 6746 to 6760), so the copy contains
+49,206 distinct waveforms. The pairs do not explain the difference of one
+waveform. They remained in the data used in this work: none of them is in the
+test set, and in two pairs one copy is in the training set and the other in the
+validation set. Each copy received its own manual pick, and the two picks of a
+pair differ by 0.0 to 4.7~$\mu$s (median 0.2~$\mu$s), a small but direct sample
+of the inconsistency of the manual picks.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/pick_distribution.pdf}
+    \caption{Distribution of the manual P-wave picks of the 49,213 waveforms:
+    (left) full range and (right) zoom on $[-20, +20]~\mu$s. The dashed line marks
+    the trigger instant.}\label{fig:pick_distribution}
+\end{figure}
+
+Figure~\ref{fig:traces} shows four waveforms from the test set with their
+manual picks. To characterize the frequency content of the arrivals, the power
+spectrum of a $25.6~\mu$s window (256 samples, Hann taper) starting at the
+manual pick was computed for 3,000 randomly selected waveforms. The median
+dominant frequency is 0.23~MHz (interquartile range 0.12--0.39~MHz), and 90\%
+of the average spectral energy lies below 0.47~MHz. The median dominant period
+is therefore about $4.3~\mu$s, or 43 samples --- a scale used in
+Section~\ref{sec:architecture} to discuss the receptive field of the network.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{imagens/traces_with_manual_pick.pdf}
+    \caption{Four waveforms from the test set, normalized by their peak
+    amplitude, with the manual pick (red line). The green band marks the
+    cropped input window of $[-30, +60]~\mu$s described in
+    Section~\ref{sec:window}.}\label{fig:traces}
+\end{figure}
+
+% Values from code/evaluation/2026-12-05_2115__feature_correlation/ (feature_correlation.py)
+To check whether simple attributes of the waveforms carry information about the
+arrival time, seven quantities were computed for each of the 49,213 waveforms:
+the manual pick; the peak absolute amplitude; the root-mean-square amplitude of
+the first 300 samples ($t < -20~\mu$s), which contain only background noise; the
+ratio between these two amplitudes, in decibels, as a signal-to-noise ratio
+(SNR); the dominant frequency defined above; the time of the peak absolute
+amplitude; and a binary indicator of the waveforms that cross the trigger level
+within $\pm 0.2~\mu$s of $t = 0$, which belong to the channel that triggered the
+recording (Section~\ref{sec:time_origin}). The two amplitudes span several
+orders of magnitude and were taken on a logarithmic scale. Figure~\ref{fig:pearson}
+shows the matrix of Pearson correlation coefficients between them.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{imagens/pearson_matrix.pdf}
+    \caption{Pearson correlation coefficients between seven attributes of the
+    49,213 waveforms. The peak amplitude and the noise RMS are on a logarithmic
+    scale; the triggering channel is a binary indicator (1 for the waveforms
+    that cross the trigger level at $t = 0$).}\label{fig:pearson}
+\end{figure}
+
+No attribute is strongly correlated with the manual pick. The largest
+coefficients are those of the triggering-channel indicator ($-0.31$) and of the
+time of the peak ($+0.27$), so each attribute, taken alone, explains less than
+10\% of the variance of the picks. The peak amplitude and the SNR are weakly and
+negatively correlated with the pick ($-0.17$ for both): the stronger waveforms
+tend to be picked earlier relative to the trigger. The waveforms of the
+triggering channel, which by definition reach 0.5~V, tend to have a higher peak
+amplitude and SNR (coefficients of $+0.47$ and $+0.48$). The noise level and the
+dominant frequency are practically uncorrelated with the pick ($-0.01$ and
+$-0.02$), and the coefficient of $+0.84$ between the peak amplitude and the SNR
+follows from the definition of the SNR. The Pearson coefficient measures only
+linear association and is sensitive to the heavy tail of the picks: between the
+pick and the time of the peak, the Spearman rank coefficient is $+0.56$, against
+$+0.27$ for Pearson.
+
+\subsection{External Dataset}\label{sec:external_data}
+
+An independent set of 16 waveforms, never used for training or for any
+calibration of the model, was used to evaluate generalization. The records were
+acquired in a laboratory of the author's university, within a research project in
+which the author took part, and their P-wave arrivals were picked manually by the
+author.
+The samples are identified by anonymous codes. The set comprises four records of
+a 75~mm aluminium calibration standard (sample A01), under axial stresses from
+6.0 to 22.6~MPa and confining stresses from 5.0 to 21.6~MPa, and twelve records
+of a carbonate rock sample (sample R01; length 50.22~mm, diameter 37.59~mm), under axial
+stresses from 6 to 40~MPa and confining stresses from 5 to 39~MPa.
+
+These records differ from the training data in material, in acquisition setup
+and in format (Table~\ref{tab:external_vs_training}). They come from active
+ultrasonic transmission tests, the configuration of
+Equation~\eqref{eq:vp_lab}: at $t = 0$ a transducer emits a pulse, and a second
+transducer, on the opposite face of the sample, records the wave that crossed
+it. Each file contains two channels: channel~A is the acoustic signal and
+channel~B is the trigger pulse.
+The identification was made from the data: in every record, the
+root-mean-square amplitude of channel~A in the $20~\mu$s that follow the manual
+pick is between 2 and 100 times (median 14 times) that of the quiet segment
+before it, whereas channel~B stays at 5.00~V after the trigger. The time origin coincides with the electrical pulse
+of the source, and the manual picks, between 18.81 and $19.52~\mu$s, include the
+delay of the acquisition system. This has two practical consequences: the
+records have no pre-trigger region, and they contain a strong electrical
+transient near $t = 0$, which is absent from the training data.
+
+The files do not record the frequency of the transmission transducers, and no
+filter was applied to the external records: they were only interpolated onto
+the time grid of the training data, which has the same sampling interval
+(Section~\ref{sec:external_protocol}). The frequency adopted as the reference
+is therefore that of the training arrivals, a median dominant frequency of
+0.23~MHz (Section~\ref{sec:waveforms}), to which the kernel lengths and the
+pooling of the network are related (Section~\ref{sec:architecture}).
+
+\begin{table}[H]
+    \caption{Main differences between the training dataset and the external
+    dataset.}\label{tab:external_vs_training}
+    \centering
+    \renewcommand\arraystretch{1.2}
+    \begin{tabular}{l|l|l}
+        \hline
+        & \textbf{Training dataset} & \textbf{External dataset} \\
+        \hline
+        Material & Berea sandstone & Aluminium (A01) and rock (R01) \\
+        Measurement & Acoustic emission & Active ultrasonic transmission \\
+        Waveforms & 49,213 & 16 \\
+        Samples per waveform & 2,500 & 2,006 \\
+        Time axis & $-50.0$ to $+199.9~\mu$s & $\approx 0$ to $+200.45~\mu$s \\
+        Sampling interval & $0.1~\mu$s & $0.1~\mu$s \\
+        Pre-trigger region & 50~$\mu$s & none \\
+        Range of the picks & $-48.5$ to $+135.2~\mu$s & $18.81$ to $19.52~\mu$s \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Second External Dataset}\label{sec:external_data_2}
+
+% Values from code/external_evaluation/2026-12-05_2116__dataset_3/ (eval_dataset3.py)
+A second external set contains two records of a Berea sandstone sample (sample
+R02; length 70.0~mm, diameter 38.06~mm), acquired in the same laboratory and
+research project as the first, under axial and confining stresses of 2 and
+1~MPa and of 40 and 39~MPa. The sample has the same rock type as the training
+specimen, but the records come from active ultrasonic transmission, with the
+same acquisition setup as the first external set. They share its format:
+2,006 samples at $0.1~\mu$s starting at $t \approx 0$, channel~A with the
+acoustic signal, channel~B with the trigger pulse, and the electrical transient
+near $t = 0$. The records were stored in the binary format of the oscilloscope
+software, from which the samples and the input range of each channel were read.
+The channels were identified as in the first set: the root-mean-square amplitude
+of channel~A in the $20~\mu$s that follow the manual pick is 24 and 63 times that
+of the quiet segment before it, and channel~B stays at 5.00~V. In the 2~MPa
+record, the electrical transient reaches the limit of the input range of
+channel~A ($\pm 0.2$~V) and is 2.2 times larger than the peak of the acoustic
+signal. The P-wave arrivals were picked manually by an analyst other than the
+author, at 30.41~$\mu$s (2~MPa) and 25.86~$\mu$s (40~MPa).
+
+\subsection{Data Split}\label{sec:split}
+
+The waveforms were split into training (70\%, 34,449 waveforms), validation
+(15\%, 7,381) and test (15\%, 7,383) sets by a random permutation with a fixed
+seed (42), so that the split is reproducible and identical in every experiment.
+A random permutation was preferred to a sequential cut because the order of the
+waveform identifiers is not documented: if consecutive identifiers corresponded
+to consecutive stages of loading, a sequential split would assign different
+stages to different subsets, whereas a random permutation spreads every stage
+over the three subsets, whatever the ordering.
+
+\section{Experiments\index{Experiments}\label{sec:experiments}}
+
+Two configurations of the network, which differ only in the length of the input
+window (Section~\ref{sec:window}), were trained on the training set, with the
+validation set used to monitor the training (Section~\ref{sec:training}). The
+classical pickers were calibrated on the validation set
+(Section~\ref{sec:baselines_method}). The two networks and the three classical
+pickers were then evaluated on the test set and, to measure overfitting, on the
+training set, and the networks were applied to the external dataset according to
+the protocol described below. As a naive reference, the test set was also
+picked by a constant predictor that assigns to every waveform the median of the
+training labels, which is what a model that ignored the waveforms and learned
+only the distribution of the labels would answer.
+
+\subsection{External Evaluation Protocol}\label{sec:external_protocol}
+
+The trained models were applied, without any retraining, to the external
+dataset of Section~\ref{sec:external_data}. Because the network is sensitive to
+absolute position, each external waveform (channel~A) was first resampled by
+linear interpolation onto the time grid of the training data,
+$t_k = -50.0 + 0.1\,k~\mu$s, $k = 0, \dots, 2499$. The labels need no
+conversion, since both the predictions and the manual picks refer to the time
+axis of the file.
+
+The external records have no data before $t \approx 0$, so 20\% of the
+whole-trace input (and 33\% of the cropped input) had to be filled. The missing
+samples were filled with values drawn at random from the part of the same
+waveform that precedes the manual pick by more than $2~\mu$s. To measure the
+influence of this choice, the evaluation was repeated with the missing region
+filled with zeros. The normalization and the input window of each model were
+read from the record of its training run.
+
+Two configurations were evaluated:
+
+\begin{itemize}
+    \item \textbf{Configuration A (direct)}: the waveforms are placed on the grid
+    by their physical time, with no other intervention. It answers whether the
+    model works as it is on new data.
+
+    \item \textbf{Configuration B (delay-corrected)}: all waveforms are shifted
+    by the same constant $\Delta = 17.82~\mu$s, which moves the median external
+    pick to the median of the training labels ($1.40~\mu$s), into the region
+    where the model was trained. The value of $\Delta$ is computed from the
+    median of the external labels, playing the role of a single calibration of
+    the system delay; it is not adjusted waveform by waveform. The sensitivity of
+    the result to $\Delta$ was assessed for values from 0 to $35~\mu$s.
+\end{itemize}
+
+The classical pickers were applied to the original, non-resampled waveforms,
+with the parameters calibrated on the validation set of the training dataset
+(Section~\ref{sec:baselines_method}) and with the first $5~\mu$s ignored to skip
+the electrical transient.
+
+Because the external labels span only $0.71~\mu$s, two references were added
+to interpret the results: a \textit{constant predictor}, which assigns the
+median of the external labels to every waveform, and a check of physical
+consistency, given by the correlation between the predicted picks and the axial
+stress for the twelve R01 records --- since a stiffer rock under higher
+stress should transmit the wave faster. Given the small number of waveforms, a
+95\% confidence interval for the MAE was estimated by bootstrap with 4,000
+resamples.
+
+The second external set (Section~\ref{sec:external_data_2}) was evaluated with
+the whole-trace network in the same two configurations. In configuration~B, the
+shift was the same $\Delta = 17.82~\mu$s computed for the first set, since both
+sets come from the same acquisition setup, so the labels of the second set were
+used only to compute the errors. The classical pickers were applied as to the
+first set. The constant predictor uses the median of the first set
+(19.22~$\mu$s), the answer of a picker that knew only the acquisition setup.
+With two records, the errors are reported record by record, without confidence
+intervals.
+
+\section{Evaluation Metrics\index{Evaluation metrics}\label{sec:metrics}}
+
+For each waveform $i$, the error is the difference between the predicted and
+the manual arrival times,
+
+\begin{equation}\label{eq:error}
+    e_i = \hat{y}_i - y_i ,
+\end{equation}
+
+\noindent in microseconds, so that a positive error is a late pick. Over the $N$
+waveforms of a set, the following metrics were computed for every method,
+following the definitions of \citeonline{hyndman2006} and
+\citeonline{chicco2021}:
+
+\begin{align}
+    \mathrm{MAE} &= \frac{1}{N}\sum_{i=1}^{N} |e_i| , &
+    \mathrm{MedAE} &= \operatorname*{median}_{i}\, |e_i| , \label{eq:metric_mae}\\
+    \mathrm{MSE} &= \frac{1}{N}\sum_{i=1}^{N} e_i^{2} , &
+    \mathrm{RMSE} &= \sqrt{\mathrm{MSE}} , \label{eq:metric_mse}\\
+    \mathrm{bias} &= \frac{1}{N}\sum_{i=1}^{N} e_i , &
+    R^2 &= 1 - \frac{\sum_{i=1}^{N} e_i^{2}}{\sum_{i=1}^{N} (y_i - \bar{y})^{2}} ,
+    \label{eq:metric_r2}
+\end{align}
+
+\noindent where $\bar{y}$ is the mean of the manual picks of the set, together
+with the hit rate within a tolerance $\tau$,
+
+\begin{equation}\label{eq:hit_rate}
+    H(\tau) = \frac{1}{N}\, \#\{\, i : |e_i| \le \tau \,\}, \qquad
+    \tau = 0.5,\ 1,\ 2 \text{ and } 5~\mu\mathrm{s}.
+\end{equation}
+
+\subsection{What Each Metric Measures}
+
+The metrics answer different questions, and no single one of them describes a
+picker completely.
+
+\begin{itemize}
+    \item \textbf{MAE.} The average size of the error, in microseconds. Every
+    error contributes in proportion to its size; \citeonline{willmott2005}
+    argue that this is the measure that should be used to express the average
+    error of a model.
+
+    \item \textbf{MSE and RMSE.} Squaring the errors gives more weight to the
+    large ones, and the RMSE brings the result back to microseconds. Both are
+    more sensitive to outliers than the MAE or the MedAE
+    \cite{hyndman2006}. Since $\mathrm{RMSE} \ge \mathrm{MAE}$ always, the gap
+    between them grows with the weight of the largest errors. Neither metric is
+    better in general: the RMSE is the optimal measure for normally distributed
+    errors and the MAE for Laplacian errors \cite{hodson2022}, and a
+    combination of metrics is usually required to assess a model
+    \cite{chai2014}. Both are reported here because the picking errors combine
+    a sharp central peak with a heavy tail (Chapter~\ref{chap:results}).
+
+    \item \textbf{MedAE.} The error of the typical waveform, insensitive to the
+    largest errors. A MedAE much smaller than the MAE reveals a method that is
+    precise on most waveforms but fails badly on a minority.
+
+    \item \textbf{Bias.} A systematic tendency to pick early ($<0$) or late
+    ($>0$). A late bias is expected from STA/LTA (Section~\ref{sec:classical}).
+
+    \item \textbf{$R^2$.} The fraction of the variance of the manual picks that
+    is explained by the predictions \cite{chicco2021}. It equals 1 for perfect
+    predictions and 0 for a method that always answers the mean of the set, and
+    it is negative --- without a lower bound --- for a method that does worse
+    than that. Because it is normalized by the spread of the labels of each set,
+    the same errors give a higher $R^2$ in a set with widely spread picks, so
+    $R^2$ values must not be compared between sets with different label spreads.
+    The other metrics are scale-dependent and, as recommended by
+    \citeonline{hyndman2006}, are used to compare methods on the same set.
+
+    \item \textbf{Hit rate.} An operational measure: the fraction of waveforms
+    whose automatic pick could be accepted without manual review at a given
+    tolerance. A tolerance of 1~$\mu$s is also the criterion used by
+    \citeonline{guo2025} to count a pick as correct.
+\end{itemize}
+
+\subsection{Physical Meaning of the Errors}
+
+A picking error propagates into the quantities derived from the arrival times
+(Section~\ref{sec:lab_arrivals}). In AE location, by
+Equation~\eqref{eq:ae_arrival}, an error $\delta t$ in one pick displaces the
+source by a distance of the order of $V_P\,\delta t$. With
+$V_P = 3.15$~km/s \cite{ding2023}, 1~$\mu$s corresponds to about 3~mm, or 6\% of
+the length of the specimen used here. A bias common to all the picks of an event
+does not move the located source, since it is absorbed by the unknown origin
+time $t_0$; what degrades the location is the scatter of the errors, measured by
+the MAE, the MedAE and the RMSE. In active transmission, on the other hand,
+Equation~\eqref{eq:vp_lab} gives a relative velocity error
+$\delta V_P / V_P = \delta t / t_p$, and the bias matters directly. Across the
+49.45~mm of the specimen, at 3.15~km/s, $t_p \approx 15.7~\mu$s, so that an
+error of 1~$\mu$s would change the velocity by about 6\% and, since the elastic
+moduli are proportional to the square of the velocities, the P-wave modulus by
+about 13\%.
+
+\subsection{Metrics Not Used}
+
+The mean absolute percentage error (MAPE), which divides each error by the true
+value, was deliberately not used. Percentage errors are infinite or undefined
+when the true value is zero, extremely skewed when it is close to zero, and they
+assume that the zero of the scale is meaningful --- \citeonline{hyndman2006}
+give the example of temperatures in degrees Celsius. The labels of this work are
+times relative to an acquisition trigger (Section~\ref{sec:time_origin}): their
+zero is arbitrary, many of them are negative and many lie within a fraction of a
+microsecond of zero.
+
+\subsection{Comparison per Waveform}
+
+In addition to the metrics above, the network was compared waveform by waveform
+with the best classical method, by counting the fraction of waveforms in which
+each method had the smaller error and the mean size of the gain and of the loss.
+All metrics were computed on the test set and, to measure overfitting, also on
+the training set, read in order and without augmentation.
+
+\section{Instruments\index{Instruments}\label{sec:instruments}}
+
+All the steps of the work were implemented in Python and run on a CPU, without a
+graphics processing unit.\footnote{The source code of the work is available at
+\url{https://github.com/NicolauPrates/TCC-auto-picking-ondas-P}.} The models,
+the evaluations and the figures of Chapter~\ref{chap:results} use Python~3.11,
+TensorFlow~2.21, Keras~3.15, NumPy~2.4, pandas~3.0 and matplotlib~3.11. The
+whole-trace model was trained with an earlier version of the same libraries,
+which does not change the results: the cropped-window model, trained with both,
+reached the same test metrics to six decimal places.

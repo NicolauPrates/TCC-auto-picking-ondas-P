@@ -5,6 +5,15 @@
 code/dataset/
 code/cache/
 
+# --- External waveforms (not distributed) ----------------------------------
+# The records of dataset_2 and dataset_3 belong to a laboratory research
+# project and are not distributed. Only their labels.csv are versioned; the
+# results and figures derived from them are in external_evaluation/.
+code/dataset_2/*
+!code/dataset_2/labels.csv
+code/dataset_3/*
+!code/dataset_3/labels.csv
+
 # --- Model weights ----------------------------------------------------------
 # 3-5 MB per run. What matters for the thesis (metrics, configuration, history)
 # lives in summary.txt/json and in the CSVs, which ARE versioned.
@@ -39,3 +48,15 @@ handoff.md
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# --- Not part of the public repository ------------------------------------
+# local Claude Code permissions; defence slides; the committee's annotated
+# copy of the thesis; paper PDFs (copyright); the template's own main.pdf;
+# local git backups
+.claude/settings.local.json
+Apresentacao/
+Apresentacao-Final/
+/rev_*.pdf
+references/papers/*.pdf
+Monografia/main.pdf
+backup/

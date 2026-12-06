@@ -1,0 +1,281 @@
+%% ==========================================================================
+%%  MODELO DE MONOGRAFIA / DISSERTAÇÃO / TESE  -  LENEP/CCT/UENF (abntex1)
+%%  Versão LaTeX puro, convertida do modelo original em LyX
+%%  (Monografia-Dissertacao-Tese-master.lyx).
+%%
+%%  Compilar com: pdfLaTeX + BibTeX  (+ makeindex, para o índice remissivo)
+%%  No Overleaf: Menu -> Compiler: pdfLaTeX ; Main document: main.tex
+%%
+%%  Estrutura do projeto:
+%%    main.tex ................ arquivo mestre (este arquivo)
+%%    capitulos/ .............. um arquivo .tex por capítulo/elemento
+%%    imagens/ ................ figuras
+%%    listagens/ .............. códigos-fonte incluídos no Apêndice B
+%%    bibliografia.bib ........ base de referências (BibTeX)
+%%    abnt.cls, abntcite.sty, abntex-abrev*.{sty,def}, nbr*.def, cvs-id.def
+%%                          ... classe e pacotes do abntex1 (NÃO APAGAR)
+%%
+%%  As "notas" amarelas do LyX foram mantidas como comentários iniciados por
+%%  "%% NOTA:" -- leia todas elas, pois contêm as orientações do modelo.
+%% ==========================================================================
+
+%% Language: the text is in English, so English is the main language (the last
+%% option); Brazilian Portuguese stays loaded for the Resumo.
+\documentclass[12pt,brazil,english,normaltoc, sumariocompleto]{abnt}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage[utf8]{inputenc}
+\setcounter{tocdepth}{1}
+\usepackage{color}
+\usepackage{babel}
+\usepackage{array}
+\usepackage{cprotect}
+\usepackage{float}
+\usepackage{amstext}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage{makeidx}
+\makeindex
+\usepackage{graphicx}
+\usepackage[a4paper]{geometry}
+\geometry{verbose,tmargin=25mm,bmargin=20mm,lmargin=30mm,rmargin=20mm}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\usepackage{rotfloat}
+\usepackage{setspace}
+\usepackage{nomencl}
+\makenomenclature
+\onehalfspacing
+\usepackage[bookmarks=true,bookmarksnumbered=true,bookmarksopen=true,bookmarksopenlevel=1,
+ breaklinks=true,pdfborder={0 0 0},pdfborderstyle={},backref=page,colorlinks=false]
+ {hyperref}
+
+%% ---------------------------------------------------------- Metadados do PDF
+\hypersetup{pdftitle={Automatic P-Wave Arrival-Time Picking Using Convolutional Neural Networks},
+ pdfauthor={Nicolau Azevedo Prates},
+ pdfsubject={Undergraduate thesis in Petroleum Engineering (LENEP/CCT/UENF)},
+ pdfkeywords={Acoustic emission, Arrival-time picking, Convolutional neural network, P-wave}}
+
+\makeatletter
+
+%% ------------------------------------- Comandos que o LyX define e o texto usa
+\providecommand{\LyX}{\texorpdfstring{\ensureascii{%
+  L\kern-.1667em\lower.25em\hbox{Y}\kern-.125emX\@}}{LyX}}
+\providecommand{\tabularnewline}{\\}
+\newcommand{\lyxdot}{.}
+
+%% ------------------------------------------- Preâmbulo original do modelo
+\usepackage {graphicx}
+\usepackage {longtable}
+\usepackage {indentfirst}
+\renewenvironment{center}{\par\centering}{\par}
+
+%DICA: Para instalar abntex no Fedora
+% yum install texlive-abntex2.noarch texlive-abntex2-doc.noarch
+% Comentar linhas abaixo se não estiver usando pacote abntex
+% ou se o pacote ainda não foi instalado.
+% Neste caso sugere-se usar citações no padrão apalike (lembra o da anbt).
+%O comando abaixo especifica alguns detalhes, maiores detalhes no site do http://www.alessandroduarte.com.br/?page_id=552
+\usepackage[alf ,abnt-etal-cite=2 , abnt-year-extra-label=yes , abnt-etal-list=0, abnt-etal-text=it]{abntcite}
+\usepackage {helvet}
+\renewcommand {\familydefault}{\sfdefault}
+%% Sans-serif math, so that numbers, signs and Greek letters in equations and
+%% tables use the same typeface as the text (committee request, 2026-12).
+\usepackage{sfmath}
+%\usepackage[abnt-etal-text=emph,......]{abntcite} ou \usepackage[abnt-etal-text=it,......]{abntcite}
+
+\usepackage{color}
+\definecolor{azulclaro}{rgb}{0.6,1,1}%   rgb color model
+% Informa que vai usar o pacote listings,
+% disponibilizado em /usr/share/texmf/doc/latex/styles/listings.dvi
+\usepackage{listings}
+% O listings não entende UTF-8 multibyte: mapeia os caracteres acentuados
+% usados em português para que apareçam corretamente nas listagens de código.
+\lstset{literate=
+  {á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1 {ê}{{\^e}}1
+  {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ü}{{\"u}}1
+  {ç}{{\c c}}1 {Á}{{\'A}}1 {À}{{\`A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1 {É}{{\'E}}1
+  {Ê}{{\^E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ô}{{\^O}}1 {Õ}{{\~O}}1 {Ú}{{\'U}}1
+  {Ü}{{\"U}}1 {Ç}{{\c C}}1 {º}{{\textordmasculine}}1 {ª}{{\textordfeminine}}1
+  {—}{{---}}1 {–}{{--}}1}
+
+% ---- Estilo das listagens de código Python (acrescentado) ----
+\usepackage{xcolor}
+\definecolor{verdecom}{rgb}{0.25,0.5,0.35}
+\definecolor{azulkw}{rgb}{0.1,0.1,0.7}
+\definecolor{vermstr}{rgb}{0.65,0.1,0.1}
+\definecolor{fundo}{rgb}{0.97,0.97,0.97}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{azulkw}\bfseries,
+  commentstyle=\color{verdecom}\itshape,
+  stringstyle=\color{vermstr},
+  backgroundcolor=\color{fundo},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{gray!50},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  columns=fullflexible,
+  keepspaces=true,
+  morekeywords={True,False,None,self,as,with},
+  % triple-quoted docstrings as strings, so that quotes and words such as
+  % "is" or "in" inside them are not highlighted as code
+  morestring=[s]{"""}{"""}
+}
+% ---- fim do estilo ----
+
+\ifdefined\showcaptionsetup
+ % Caption package is used. Advise subfig not to load it again.
+ \PassOptionsToPackage{caption=false}{subfig}
+\fi
+\usepackage{subfig}
+
+%% Marker for facts that the author must still provide or confirm (red in the PDF).
+\newcommand{\toconfirm}[1]{\textcolor{red}{[TO CONFIRM: #1]}}
+%% The bibliography style (abntex2-alf) writes links with \htmladdnormallink,
+%% which the abntex1 citation package does not define.
+\providecommand{\htmladdnormallink}[2]{\href{#2}{#1}}
+\makeatother
+
+%% ==========================================================================
+\begin{document}
+
+%% NOTA:
+% Não se atenha ao modelo; leia o tutorial do LyX que é em português!
+%
+% Testado com LyX 2.1.3
+
+%% NOTA:
+% Nota importante:
+%
+% ----> Este modelo usa o abntex1 <----
+%
+% No final de 2016 saiu a versão abntex2 que é a que esta vindo em várias
+% distribuições do GNU/Linux e versões mais recentes do miktex. Isto
+% pode causar incompatibilidades....
+%
+% Como este modelo ainda usa abntex1 é possível que apareçam mensagens
+% de erro, normalmente a reclamação da falta de algum arquivo do tex/latex
+% caso abntex1 não tenha sido instalado.
+%
+% (Na versão LaTeX todos os arquivos do abntex1 necessários já estão na
+%  raiz do projeto: abnt.cls, abntcite.sty, abntex-abrev.sty,
+%  abntex-abrev-pt_BR.def, nbr10520-2002.def, nbr10522-1988.def, cvs-id.def.)
+
+%% ------------------------------------------------------- Elementos pré-textuais
+\include{capitulos/Cap0-Capa}\lhead{Contents} \chead{} \rhead{}
+
+\tableofcontents{}\lhead{List of Figures} \chead{} \rhead{}
+
+\listoffigures
+\lhead{List of Tables} \chead{} \rhead{}
+
+\listoftables
+%% NOTA:
+% Ler todas as notas!
+%% NOTA:
+% Existem duas maneiras de gerar a nomenclatura:
+%
+% 1) - A maneira antiga, em que você copia para este arquivo todos os
+% termos/ítens utilizados no seu documento. Normalmente esta cópia é
+% feita a medida que o documento é gerado, ou seja, logo após inserir
+% uma nova equação/fórmula ou definição, copia para cá o termo utilizado,
+% sua descrição e unidades. Mas, para gerar a versão final, tem de verificar
+% um a um os termos.
+%
+% 2) - Usar o pacote nomencl (lista de nomenclatura automática).
+% Neste caso, você precisa indicar, ao longo da monografia/dissertação/tese,
+% com \nomenclature{símbolo}{descrição}, o que entra na nomenclatura. O
+% LaTeX automaticamente monta a nomenclatura para você. Se usar esta opção
+% o arquivo nomenclatura deve ser retirado do arquivo master
+% (troque a linha \include{capitulos/Cap-Nomenclatura} pela linha abaixo).
+% PS: ainda não usei esta opção!
+%% NOTA:
+% \printnomenclature{}Nomenclatura nova do lyx,antes de usar faça testes.
+\include{capitulos/Cap-Nomenclatura}
+
+\include{capitulos/Cap-ResumoAbstract}
+
+%% --------------------------------------------------------- Elementos textuais
+\include{capitulos/Cap1-Introducao}%
+%% NOTA:
+% qual o escopo do problema e os objetivos.
+
+\include{capitulos/Cap2-RevisaoBibliografica}%
+%% NOTA:
+% o que já foi feito, e crítica aos trabalhos existentes destacando
+% a necessidade de seu trabalho.
+
+\include{capitulos/Cap3-RevisaoDeModelos}%
+%% NOTA:
+% todos os conceitos matemáticos, computacionais; que você vai usar
+% e que estão diretamente relacionados ao problema.
+
+\include{capitulos/Cap4-Metodologia}
+
+%% NOTA:
+% o passo a passo de como vai fazer pesquisa.
+
+\include{capitulos/Cap5-Desenvolvimento}
+
+\include{capitulos/Cap6-Resultados}%
+%% NOTA:
+% Resultados e Análise dos Resultados. Se ficar muito extenso pode separar
+% em dois capítulos, Cap. Resultados e Cap. Análise Resultados.
+
+\include{capitulos/Cap7-Conclusoes}
+
+%% ------------------------------------------------------ Elementos pós-textuais
+\noindent\lhead{References} \chead{} \rhead{}
+
+\noindent\bibliographystyle{abntex2-alf-en}
+\bibliography{bibliografia}
+
+
+\appendix
+\noindent\include{capitulos/Cap-Apendice_A}
+
+%% NOTA:
+% Leia aqui no apêndice A como incluir listagens de código (ligação
+% com arquivos externos)!
+
+%% Appendix B of the template is a LaTeX/citation tutorial (in Portuguese) that
+%% cites the template's own references; it is kept in capitulos/ but left out of
+%% the document. Uncomment the line below to see it again.
+% \noindent\include{capitulos/Cap-Apendice_B}%
+%% NOTA:
+% Leia aqui no apêndice B como fazer citações!
+%% NOTA:
+% Todo material auxiliar, não diretamente relacionado ao trabalho deve
+% estar nos apêndices!
+%
+% Ou seja, nos capítulos COLOCAR SOMENTE MATERIAL DIRETAMENTE RELACIONADO
+% AO SEU TRABALHO!
+%
+% Isto faz com a linha de raciocínio se desenvolva naturalmente, fazendo
+% com que a leitura do material fique gostosa.
+%
+% Um documento que tem layout e formatação adequada (como este modelo
+% - não mude!), e cuja leitura é fluida (gostosa), é meio caminho andado
+% para uma boa defesa.
+%
+% Some aí um bom documento de apresentação, com apresentação bem ensaiada,
+% e teremos 50\% do sucesso garantido. Os outros 50\% referem-se a importância
+% e qualidade do trabalho desenvolvido!
+
+\printindex{}%
+%% NOTA:
+% Índice remissivo
+%% NOTA:
+% para ter et all em itálico acrescente, junto com suas outras opcões:
+% \usepackage[abnt-etal-text=emph,......]{abntcite}
+% ou \usepackage[abnt-etal-text=it,......]{abntcite}
+
+\end{document}

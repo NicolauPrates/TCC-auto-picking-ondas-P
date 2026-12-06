@@ -1,0 +1,659 @@
+
+\chapter{Usando \protect\TeX /\protect\LaTeX /\protect\LyX}
+
+\section{Pacotes a serem instalados}
+
+\subsection{Windows}
+
+Basta ir no site do \LyX{} e baixar o instalador.
+
+\subsection{GNU/Linux}
+
+Basta abrir um terminal e digitar:
+\begin{itemize}
+\item \texttt{yum install lyx abntex}
+\end{itemize}
+De forma mais detalhada apresenta-se a seguir um conjunto de pacotes
+a serem instalados no GNU/Linux.
+\begin{itemize}
+\item yum -y install docbook docbook-style-xsl docbook-utils docbook-dtds
+docbook-dtds texinfo aspell-pt\_BR 
+\item yum -y install lyx 
+\item yum -y install tex-preview tex-simplecv texinfo texlive texlive-babel-portuges.noarch
+texlive-bezos texlive-dvips texlive-esint.noarch texlive-fragments
+texlive-greek-fontenc texlive-kpfonts texlive-latex texlive-listings
+texlive-multirow texlive-nomencl.noarch texlive-pretty-ref texlive-rotfloat
+texlive-texmf-fonts texlive-texmf-latex texlive-utils texlive-esint-type1.noarch
+\item yum install 'tex(esint10.pfb)'
+\item yum -y install abnt abntex texlive-abntex2 abntex-lyx texlive-abntex2-doc
+\item yum -y install gnuplot 
+\end{itemize}
+\begin{description}
+\item [{Nota:}] Versões mais recente do Fedora usam o gerenciador de pacotes
+\texttt{dnf}, basta trocar \texttt{yum} por \texttt{dnf}.
+\item [{Nota:}] em minha máquina estão instalados os seguintes pacotes
+abntex:
+
+\begin{description}
+\item [{abntex-0.8-2.noarch}]~
+\item [{texlive-abntex2-svn32794.1.9.2-1.1.fc21.noarch}]~
+\item [{abntex-lyx-0.8-2.noarch}]~
+\item [{texlive-abntex2-doc-svn32794.1.9.2-1.1.fc21.noarch%
+%% NOTA:
+%
+% \section{Configuração \protect\TeX /\protect\LaTeX}
+%
+% \subsection{Ativando a hifenação de textos em português}
+% \begin{itemize}
+% \item \textcolor{blue}{Abrir um terminal e rodar o programa} \cprotect\textbf{\textcolor{blue}{texconfig}}\textcolor{blue}{,
+% selecionar} \textcolor{blue}{o ítem `HYPHEN' e a seguir '\LaTeX '.
+% Procure pela linha:}
+%
+% \%! portuges pt8hyph.tex
+% \item \textcolor{blue}{e retire o comentário \%!, ficando}
+%
+% \%! portuges pt8hyph.t
+% \item \textcolor{blue}{Salve a modificação}{\large\textcolor{blue}{{} (ctrl+x ctrl+s) e saia do emacs (ctrl+x ctrl+s)}}\textcolor{blue}{.
+% Abra um terminal e rode o comando }\cprotect\textbf{texhash}{\bfseries\footnote{O programa \textbf{texhash} é usado para atualizar a base de dados
+% do \LaTeX .}}\cprotect\textbf{.}
+% \end{itemize}
+%
+% \subsection{\textcolor{blue}{Definindo o padrão de tamanho de papel }}
+% \begin{itemize}
+% \item Selecione o ítem `XDVI', e a seguir `PAPER'. Selecione `A4'.
+% \item Selecione o ítem `DVIPS', e a seguir `GLOBAL'. Selecione `A4'.
+% \item \textcolor{blue}{Salve a modificação}{\large\textcolor{blue}{{} (ctrl+x ctrl+s) e saia do emacs (ctrl+x ctrl+s)}}\textcolor{blue}{.
+% Abra um terminal e rode o comando }\cprotect\textbf{texhash.}
+% \end{itemize}
+}]~
+\end{description}
+\end{description}
+
+\section{Cabeçalho e Rodapé}
+
+O uso do pacote \emph{fanceheading }permite a configuração detalhada
+do cabeçalho e rodapé, isto é feito com o uso das seguintes \emph{tags}:
+\begin{itemize}
+\item \textbackslash lhead\{ Texto a esquerda do cabeçalho \}
+\item \textbackslash chead\{ Texto no centro do cabeçalho \}
+\item \textbackslash rhead\{ Texto a direita do cabeçalho \}
+\item \textbackslash lfoot\{ Texto a esquerda do rodapé \}
+\item \textbackslash lfoot\{ Texto no centro do rodapé \}
+\item \textbackslash lfoot\{ Texto a direita do rodapé \}
+\end{itemize}
+Note que pode ocorrer sobreposição de texto, isto pode requerer ou
+a redução do texto ou o uso de fontes menores. Note ainda que é possível
+incluir alguns outros marcadores, como exemplo \emph{\textbackslash thepage
+}para incluir o número da página, \emph{\textbackslash tiny }para
+definir uma fonte menor, \emph{\textbackslash linebreak} para inserir
+uma quebra de linha, entre outros marcadores do TeX/LaTeX.
+
+Veja a seguir um exemplo:
+\begin{itemize}
+\item \textbackslash lhead\{UENF - Universidade Estadual do Norte Fluminense
+- Darcy Ribeiro \textbackslash linebreak LENEP - Laboratório de Engenharia
+e Exploração de Petróleo\} 
+\item \textbackslash rhead\{\textbackslash thepage\} 
+\item \textbackslash lfoot\{\textbackslash tiny LENEP - Rod. Amaral Peixoto,
+km 163- Av. Brennand S/N - Imboacica - CEP 27.925.310- Macaé - RJ
+- Tel (22) 2773-6565 - Site http://www.lenep.uenf.br\} 
+\item \textbackslash cfoot\{\} 
+\item \textbackslash rfoot\{\}
+\item %
+%% NOTA:
+% \lhead{UENF - Universidade Estadual do Norte Fluminense - Darcy Ribeiro \linebreak LENEP - Laboratório de Engenharia e Exploração de Petróleo} 
+% \rhead{\thepage} 
+% \lfoot{\tiny LENEP - Rod. Amaral Peixoto, km 163- Av. Brennand S/N - Imboacica - CEP 27.925.310- Macaé - RJ - Tel (22) 2773-6565 - Site http://www.lenep.uenf.br} 
+% \cfoot{} 
+% \rfoot{} 
+\end{itemize}
+
+\section{Inclusão de Figuras\index{Inclusão de figuras}}
+\begin{itemize}
+\item Todas as ilustrações, quadros, fotos, esquemas, esboços, desenhos,
+diagramas, gráficos e demais imagens são incluídos como Figuras; já
+as Tabelas serão incluídas como tabelas. 
+\item Impressão colorida é caro, logo, quando fizer gráficos, prefira gráficos
+em preto e branco com uso de marcadores.
+\item \textcolor{red}{Lembre-se que se a figura, foto, esquemas, etc, for
+colorido o mesmo deve obrigatoriamente ser impresso em cores.}
+\item Veja o que diz o link http://www.cedsmi.ufpr.br/celsoishida/tutorial/artigo/figura.php
+
+\begin{itemize}
+\item \textquotedbl Toda figura deve ser explicada antes de aparecer. É
+preciso uma descrição detalhada de toda sigla, variável ou parte da
+figura.
+\item Deve-se explicar todos os detalhes para que a figura seja autoexplicativa.
+\item Toda figura deve ser referenciada no texto. 
+\item Foi tirado de alguma fonte? Cite a fonte 'Fonte: (Ishida 2013)'. Se
+modificou algo utilize 'Fonte: Adaptado de Ishida (2013)'.
+\item Prefira traduzir do que deixar a figura em inglês {[}Sugestão Bueno:
+deixar conforme original e caso necessário explicar em portugues{]}
+\item Não deixe tabelas como sendo figuras.
+\item Evitar: figura 'abaixo' e 'acima'.
+\item Figuras devem ser chamadas de 'Figura X', com a primeira letra maiúscula
+e o número da mesma.
+\item Utilizar 'Inserir Label' no Lyx para incluir a referência abaixo da
+figura e 'Inserir Referência cruzada' para citar a mesma.
+\end{itemize}
+\end{itemize}
+Veja a seguir exemplo de inclusão de Figura. 
+\begin{itemize}
+\item No \LyX{} 2.00, vá em \textquotedbl Inserir-Flutuante-Figura\textquotedbl{}
+(também pode clicar no ícone \textquotedbl Inserir Flutuante Figura\textquotedbl ).
+\item Dentro do box \textquotedbl float:figure\textquotedbl{} ou \textquotedbl flutuante:
+Figura\textquotedbl{} você deve incluir o título da Figura - gráfico/foto/mapa/etc. 
+\item a seguir inclua um \textquotedbl label-rótulo\textquotedbl , que
+será utilizado para referência cruzada.
+
+\begin{itemize}
+\item No \LyX{} 2.0 vá em \textquotedbl Inserir etiqueta\textquotedbl{}
+ou pressione o botão \textquotedbl Inserir Legenda\textquotedbl .
+\end{itemize}
+\item acima do titulo coloque a figura. 
+
+\begin{itemize}
+\item No \LyX{} 2.0 vá em \textquotedbl Inserir Gráficos\textquotedbl{}
+ou click no ícone \textquotedbl Inserir Gráficos\textquotedbl .
+\item Para centralizar a figura, clicar no ícone \textquotedbl Configurações
+de parágrafo\textquotedbl{} e selecionar \textquotedbl center\textquotedbl\textquotedbl centro\textquotedbl .
+\end{itemize}
+\item outra possibilidade é copiar um box de figura existente, e então modificar
+título, rótulo e figura.
+\item Dica: no canto superior esquerdo do box que contém a figura, existe
+um texto em vermelho com box cinza. Ao clicar com o botão esquerdo
+do mouse neste box, o mesmo é iconizado. Repeta o clic para retornar
+ao estado anterior. Ao clicar com o botão direito, abre-se um diálogo
+em que é possível selecionar a opção {[} X {]} Aqui definitivamente,
+se quizer obrigar o \LyX /\TeX -\LaTeX{} a colocar a figura aqui.
+\end{itemize}
+Apresenta-se na Figura \ref{Figure: sequencia} as etapas fundamentais
+no processamento digital de imagens, adaptadas ao estudo de lâminas
+de meios porosos. Dentre as vantagens do uso da análise de imagens
+para a determinação das propriedades físicas das rochas destacam-se
+a possibilidade de análise de grande quantidade de amostras a um custo
+reduzido e o uso de amostras de calha e de testemunhos danificados.
+
+\begin{figure}[H]
+\begin{centering}
+\includegraphics[scale=0.35]{imagens/0-sequencia-processos-conhecimentos-base.png}
+\par\end{centering}
+\caption{Etapas fundamentais no processamento digital de imagens, aplicadas
+ao estudo de lâminas de meios porosos {[}adaptado de Gonzales e Woods
+(1992){]}\label{Figure: sequencia}}
+\end{figure}
+
+
+\subsubsection{Veja a seguir exemplo com duas figuras em um box}
+
+A Figura \ref{Figure: Imagem colorida ap=0000F3s pr=0000E9-processamento.}
+mostra uma imagem do Berea 200 colorida em (a) e depois da etapa de
+pré-processamento com o filtro passa baixa em (b). Observe a redução
+do contraste e um certo embaçamento da imagem. 
+
+\begin{figure}[H]
+\begin{centering}
+\subfloat[subtítulo para figura a]{
+
+\includegraphics[width=0.4\textwidth]{imagens/0-sequencia-processos-conhecimentos-base.png}} \subfloat[subtítulo para figura b]{
+
+\includegraphics[width=0.4\textwidth]{imagens/0-sequencia-processos-conhecimentos-base.png}}
+\par\end{centering}
+\caption{Titulo da figura. Em (a) blablabla; em (b) blablabla\label{Figure: Imagem colorida ap=0000F3s pr=0000E9-processamento.}}
+\end{figure}
+
+\begin{description}
+\item [{Dica:}] digamos que tenha uma figura e não lembre de onde a tirou.
+Vá em http://images.google.com/, cole a figura que o google tenta
+achar a mesma.
+\end{description}
+
+\section{Inclusão de Equações\index{Inclusão de equações}}
+
+Veja a seguir exemplo de equações numeradas. No Lyx 2.0 vá em \textquotedbl Inserir
+Math Fórmula Numerada\textquotedbl . Se selecionar a equação e pressionar
+no ícone \textquotedbl Inserir Legenda\textquotedbl{} ou em \textquotedbl Inserir
+Etiqueta\textquotedbl , pode-se dar um nome para a equação, e este
+nome pode ser referenciado ao longo do texto.
+
+A caracterização tem como objetivo identificar parâmetros geométricos
+do material em estudo. Em uma imagem bidimensional já segmentada procura-se
+determinar a porosidade, a distribuição de tamanho de poros, a função
+autocorrelação, a função conectividade, o número de objetos, a área
+dos objetos e fatores de forma. Alguns destes parâmetros são descritos
+a seguir.
+
+Seja \textbf{x} um ponto de coordenada (x,y) onde \emph{x,y} são valores
+inteiros num espaço discreto bidimensional. Pode-se definir a função
+de fase \emph{FF}(\textbf{x}) pela relação: %
+%% NOTA:
+% sem usar a opção de nomenclatura automática, copiar para nomenclatura
+% as definições de \textbf{x}, e \emph{FF}(\textbf{x}).
+
+\begin{equation}
+FF(\mathbf{x})=\left\{ \begin{array}{cc}
+\begin{array}{c}
+1\:\:\:se\:\:\mathbf{x}\:\:pertence\:ao\:espaco\:poroso\:\:\:\:\:\\
+0\:\:se\:\:\mathbf{x}\:\:n\tilde{a}o\:pertence\:ao\:espaco\:poroso
+\end{array}\end{array}\right.\label{eq_ffx-1}
+\end{equation}
+
+%% NOTA:
+% Seja \cprotect\textbf{x}\nomenclature{x}{Um ponto de coordenada (x,y)}usando a opção de nomenclatura automática, note a caixa ao lado de
+% x um ponto de coordenada (x,y) onde \cprotect\emph{x,y} são valores
+% inteiros num espaço discreto bidimensional. Pode-se definir a função
+% de fase \cprotect\emph{FF}(\cprotect\textbf{x})\cprotect\emph{ \nomenclature{FF(x)}{Função de fase }}\emph{caixa a esquerda irá gerar entrada automática na nomenclatura}
+% pela relação: 
+%
+% \begin{equation}
+% FF(\mathbf{x})=\left\{ \begin{array}{cc}
+% \begin{array}{c}
+% 1\:\:\:se\:\:\mathbf{x}\:\:pertence\:ao\:espaco\:poroso\:\:\:\:\:\\
+% 0\:\:se\:\:\mathbf{x}\:\:n\tilde{a}o\:pertence\:ao\:espaco\:poroso
+% \end{array}\end{array}\right.\label{eq_ffx-1-1}
+% \end{equation}
+
+
+\section{Inclusão de Tabelas\index{Inclusão de tabelas}}
+
+Apresenta-se na Tabela \ref{tab:Exemplo-de-tabela} blablabla.
+\begin{itemize}
+\item Para inserir uma tabela o procedimento é praticamente o mesmo da inserção
+de figuras, a diferença é que você deve selecionar \textquotedbl Inserir
+Flutuante Tabela\textquotedbl .
+\item Para alterar manualmente a largura de uma coluna, posiciona o mouse
+sobre a coluna, click com o botão direito, selecione \textquotedbl More\textquotedbl{}
+e \textquotedbl Configurações\textquotedbl , depois entre com a
+largura e pressione ok.
+\item Quando colocamos o mouse dentro da tabela, aparece uma barra de tarefas
+na parte de baixo do Lyx, que nos permite manipular alguns aspectos
+da tabela. 
+
+\begin{itemize}
+\item O tamanho das colunas é definido pelo texto colocado dentro da coluna.
+Você pode setar o tamanho da coluna; clicar com botão direito em cima
+da coluna que quer modificar, a seguir vá em more->configurações e
+então sete a largura em cm.
+\end{itemize}
+\end{itemize}
+\begin{table}[h]
+\caption{Exemplo de tabela flutuante.\label{tab:Exemplo-de-tabela}}
+
+\centering{}%
+\begin{tabular}{|c|c|c|c|}
+\hline 
+ & Coluna 1 & Coluna 2 & Coluna 3\tabularnewline
+\hline 
+\hline 
+Linha 1 &  &  & \tabularnewline
+\hline 
+Linha 2 &  &  & \tabularnewline
+\hline 
+Linha 3 &  &  & \tabularnewline
+\hline 
+Linha 4 &  &  & \tabularnewline
+\hline 
+Linha 5 &  &  & \tabularnewline
+\hline 
+Linha 6 &  &  & \tabularnewline
+\hline 
+\end{tabular}
+\end{table}
+
+Apresenta-se na Tabela \ref{tab:Exemplo-de-tabela-2} blablabla. A
+primeira coluna foi definida com 3cm de largura, e a tabela foi rotacionada
+(configurações - rodar lado).
+
+\begin{sidewaystable}[h]
+\caption{Exemplo de tabela flutuante - coluna com dimensão fixa e rotacionada.\label{tab:Exemplo-de-tabela-2}}
+
+\centering{}%
+\begin{tabular}{|>{\centering}p{3cm}|c|c|c|c|c|c|c|c|c|c|}
+\hline 
+ & Coluna 1 & Coluna 2 & Coluna 3 & Coluna 4 & Coluna 5 & Coluna 6 & Coluna 7 & Coluna 8 & Coluna 9 & Coluna 10\tabularnewline
+\hline 
+Linha 1 blablablal l adlalda ldlasdlasd asld &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 2 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 3 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 4 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 5 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 6 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 7 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 8 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha 8 &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+Linha  &  &  &  &  &  &  &  &  &  & \tabularnewline
+\hline 
+\end{tabular}
+\end{sidewaystable}
+
+
+\section{Inclusão de Listagens de Código}
+
+Apresenta-se na listagem %
+%% NOTA:
+% Nota: Comandos de \TeX /\LaTeX{} aparecem dentro de um box com linhas
+% vermelhas, como o comando a seguir que inclui uma referência.
+\ref{CAplicacao-h} o arquivo com código da classe \texttt{CAplicacao}.%
+%% NOTA:
+% O comando a seguir inclui uma listagem externa:
+%
+% \textbackslash lstset\{language=C++\} Indica que o arquivo a ser
+% incluído um código em C++
+%
+% \textbackslash lstinputlisting{[} caption=\{Arquivo de cabeçalho
+% da classe.\} Aqui temos, dentro de \{\} o título que irá aparecer
+% em cima da listagem
+%
+% , label=\{CAplicacao-h\}, Aqui estamos dando um apelido(um rótulo,
+% uma legenda) para esta listagem
+%
+% extendedchars=true, Aqui informamos que o código pode ter caracteres
+% extendidos
+%
+% breaklines=true, Aqui pedimos para cortar automaticamente as linhas
+% muito grandes, movendo para linha inferior
+%
+% basicstyle=\textbackslash footnotesize\textbackslash tt{]} Aqui
+% estamos definindo o tamanho da letra as opções são (http://faculty.uoit.ca/bohun/latex/fonts.html):
+%
+% \textbackslash tiny 5 5 note que tyne equivale aproximadamente a
+% uma letra com fonte 5
+%
+% \textbackslash scriptsize 7 7 
+%
+% \textbackslash footnotesize 8 8 
+%
+% \textbackslash small 9 9 
+%
+% \textbackslash normalsize 10 10 
+%
+% \textbackslash large 12 12 
+%
+% \textbackslash Large 14 14.40 
+%
+% \textbackslash LARGE 18 17.28 
+%
+% \textbackslash huge 20 20.74 
+%
+% \textbackslash Huge 24 24.88
+%
+% \{listagens/CAplicacao.h\} Finalmente aqui estamos informando o
+% caminho e o nome do arquivo que será incluido. Prefira sempre caminhos
+% relativos (ex: listagens/CAplicacao.h) no lugar de caminhos fixos
+% (ex: C:\textbackslash Aplicacoes\textbackslash MeusProgramas\textbackslash listagens\textbackslash CAplicacao.h).
+% Para indicar diretórios use / no GNU/Linux e \textbackslash{} no windows.
+
+\lstset{language=C++} \lstinputlisting[ caption={Arquivo de cabeçalho da classe.}, label={CAplicacao-h},extendedchars=true,breaklines=true,basicstyle=\footnotesize\tt] {listagens/CAplicacao.h}
+
+Apresenta-se na listagem \ref{CAplicacao-cpp} o arquivo de implementação
+da classe \texttt{CAplicacao}. 
+
+\lstset{language=C++} \lstinputlisting[ caption={Arquivo de implementação da classe.}, label={CAplicacao-cpp},extendedchars=true,breaklines=true,basicstyle=\footnotesize\tt] {listagens/CAplicacao.cpp}Apresenta-se
+na listagem \ref{List-5-3-programa.cpp} o programa que usa a classe
+\texttt{CAplicacao}. 
+
+\lstset{language=C++} \lstinputlisting[ caption={
+Arquivo de implementação da função \texttt{main()}.}, label={List-5-3-programa.cpp},extendedchars=true,breaklines=true,basicstyle=\footnotesize\tt] {listagens/Programa.cpp}
+
+\lstset{language=,backgroundcolor=\color{azulclaro}}   \lstinputlisting[caption=,extendedchars=true,breaklines=true,basicstyle=\footnotesize\tt] {listagens/Programa.out}   \lstset{backgroundcolor=} 
+
+\section{Roteiro\index{Citações} Para Uso do Sistema de Citações Com Banco
+de Dados .bib}
+
+O sistema de referências usando bibtex é extremamente simples e muito
+prático. O mesmo é composto de uma base de dados (um arquivo .bib
+que contém a lista de referencias a ser utilizada). Por exemplo, o
+arquivo andre.bib, inclui referencias bibliograficas no formato bib
+(de uma olhada agora no arquivo andre.bib usando um editor de texto
+como o emacs). A seguir, você deve incluir no arquivo do lyx, o nome
+de sua base de dados. Finalmente, você precisa incluir as referencias
+cruzadas.
+
+Veja a seguir um roteiro:
+\begin{enumerate}
+\item Você deve fazer uma copia do arquivo andre.bib com seu nome, e a seguir
+usar um editor qualquer (mas preferencialmente o emacs) para incluir
+suas referências bibliográficas. Ou seja, inclua no arquivo seuNome.bib
+todas as citações e referências bibliográficas a serem incluídas em
+sua tese (tudo que você leu, e que pode ser incluído na citação da
+tese e de outros artigos. É sua base de dados de citações).
+
+\begin{enumerate}
+\item Você pode incluir ítens no arquivo .bib que não irão fazer parte da
+tese, mas poderão ser citadas em artigos futuros.
+
+\begin{enumerate}
+\item ou seja, seu arquivo .bib deve ter todas as referencias que irá citar
+ao longo da vida acadêmica.
+\item se ficar muito grande pode ser dividido por área.
+\end{enumerate}
+\item Cada item adicionado ao arquivo .bib tem uma chave, o nome desta chave
+não pode ter espaço nem acentos.
+
+No exemplo abaixo a chave é \textbf{adb-mestrado-1994}:
+
+@mastersthesis\{\textbf{adb-mestrado-1994},
+
+author = \{André Duarte Bueno\},
+
+title = \{Transferência de Calor e Umidade em Telhas: Simulação e
+Análise Experimental\},
+
+school = \{Programa de Pós-Graduação em Engenharia Civil da Universidade
+Federal de Santa Catarina\},
+
+year = \{1994\},
+
+type = \{Tese de Mestrado\},
+
+address = \{Florianópolis\},
+
+month = \{agosto\},
+
+key = \{Transferência de Calor, Telhas, meios porosos, transport in
+porous media\}
+
+\}
+\item A codificação de caracteres definada para o documento deve ser a mesma
+usada pelo arquivo .bib. Se seu documento do \LyX{} usa ISO-8859-1,
+o arquivo .bib deve usar a mesma codificação. No editor Kate vá em
+\textquotedbl Salvar como com codificação...\textquotedbl{} e localize
+a opção ISO-8859-1.
+\end{enumerate}
+\item Para fazer uma citação é necessário incluir no arquivo do lyx um ''Insert->
+Lists \& Toc->Bibtex reference''. Vai aparecer um diálogo pedindo
+para você incluir o nome do arquivo com a base de dados de citações
+(digite seuNome.bib).
+\item Finalmente, faça referencias cruzadas usando o ítem de menu ``Insert
+Cross-Reference''.
+\item Aqui um exemplo, vou citar material sobre \LyX{} e Latex. Veja maiores
+informações sobre latex em \cite{SL-latex-companion,SL-latex-donald,SL-latex-demo,SL-latex-Guide2e,SL-latex-lamport,SL-latex-lyxEF,SL-latex-lyxtut,SL-latex-lyxUG}.
+\item Dica: em alguns sites é possivel encontrar os dados .bib da citação;
+
+\begin{enumerate}
+\item Exemplo:
+
+\begin{enumerate}
+\item Vá no link \href{http://books.google.com.br/books/about/LATEX.html?id=khVUAAAAMAAJ&redir_esc=y}{http://books.google.com.br/books/about/LATEX.html?id=khVUAAAAMAAJ\&redir\_esc=y}
+e pressione no final da página o botão Bib\TeX , ele vai fazer o download
+da referencia completa no formato bib para você. Ou seja, é tão bacana
+que em alguns casos nem precisa digitar a citação!
+\item http://books.google.com.br/books/download/LATEX.bibtex?id=khVUAAAAMAAJ\&hl=pt-BR\&output=bibtex
+\end{enumerate}
+\end{enumerate}
+\end{enumerate}
+\pagebreak{}
+
+\subsection{Citações no meio do texto\index{Citações no meio do texto}}
+
+Segundo \cite{SL-latex-companion} asldkjasldkajsdlkajsdlaksjd \cite{SL-latex-lyxEF,SL-latex-lyxtut}
+
+Segundo \cite{SL-latex-companion,SL-latex-donald,SL-latex-demo,SL-latex-Guide2e,SL-latex-lamport,SL-latex-lyxEF,SL-latex-lyxtut,SL-latex-lyxUG}
+asldkjasldkajsdlkajsdlaksjd
+
+\subsection{Citações no início do texto\index{Citações no início do texto}}
+
+\textbackslash citeonline\{SL-latex-companion\} 1asldkjasldkajsdlkajsdlaksjd
+
+\citeonline{SL-latex-companion} 1asldkjasldkajsdlkajsdlaksjd
+
+\textbackslash citeonline\{SL-latex-companion,SL-latex-demo\} 2asldkjasldkajsdlkajsdlaksjd
+
+\citeonline{SL-latex-companion,SL-latex-demo} 2asldkjasldkajsdlkajsdlaksjd
+
+\subsection{Citações com nomes compostos}
+\begin{itemize}
+\item No exemplo abaixo garante que Vianna Jr apareçam na citação:
+\begin{itemize}
+\item author = \{\{Vianna Jr\}, A. S. and Nichele, J.\},
+\end{itemize}
+\end{itemize}
+
+\subsection{Citações tipo apud\index{Citações tipo apud}}
+
+Segundo \textbackslash apud\{SL-latex-companion\}\{SL-latex-demo\}
+3asldkjasldkajsdlkajsdlaksjd
+
+Segundo \apud{SL-latex-companion}{SL-latex-demo} 3asldkjasldkajsdlkajsdlaksjd
+
+\textbackslash apudonline\{SL-latex-companion\}\{SL-latex-demo\}
+4asldkjasldkajsdlkajsdlaksjd....
+
+\apudonline{SL-latex-companion}{SL-latex-demo} 4asldkjasldkajsdlkajsdlaksjd....
+
+\subsection{Incluir nas referências bibliográficas (fim do documento), mas não
+citar}
+
+asldkja\nocite{SL-latex-companion}sldkajsdlkajsdlaksjd
+
+asldkjasl\nocite{SL-latex-companion,SL-latex-donald,SL-latex-demo,SL-latex-Guide2e,SL-latex-lamport,SL-latex-lyxEF,SL-latex-lyxtut,SL-latex-lyxUG}dkajsdlkajsdlaksjd
+
+%% NOTA:
+%
+% \subsection{Citações usando natbib}
+%
+% Requer comando: \textbackslash usepackage{[}options{]}\{natbib\},
+% no \LyX , Documento->Configurações->->Bibliografia->EstiloCitação->Natbib. 
+%
+% \citet{goossens93}
+%
+% \textbackslash citet\{goossens93\} Goossens et al. (1993)
+%
+% \citep{goossens93}
+%
+% \textbackslash citep\{goossens93\} (Goossens et al., 1993) 
+%
+% \citet*{goossens93} 
+%
+% \textbackslash citet{*}\{goossens93\} Goossens, Mittlebach, and Samarin
+% (1993) 
+%
+% \citep*{goossens93} 
+%
+% \textbackslash citep{*}\{goossens93\} (Goossens, Mittlebach, and
+% Samarin, 1993) 
+%
+% \citeauthor{goossens93} 
+%
+% \textbackslash citeauthor\{goossens93\} Goossens et al.
+%
+% \citeauthor*{goossens93} 
+%
+% \textbackslash citeauthor{*}\{goossens93\} Goossens, Mittlebach,
+% and Samarin 
+%
+% \citeyear{goossens93} 
+%
+% \textbackslash citeyear\{goossens93\} 1993
+%
+% \citeyearpar{goossens93}
+%
+% \textbackslash citeyearpar\{goossens93\} (1993) 
+%
+% \citealt{goossens93}
+%
+% \textbackslash citealt\{goossens93\} Goossens et al. 1993 
+%
+% \citealp{goossens93} 
+%
+% \textbackslash citealp\{goossens93\} Goossens et al., 1993
+
+Diversos sites de pesquisa e mesmo sites de pesquisa como o google,
+costumam ter informações sobre artigos e livros no formato .bib.
+
+Veja a seguir Figura do site books.google.com.br. O usuário localizou
+o livro na base de dados do google, rolou a página para baixo e encontrou
+o link para as referencias nos formatos: BIB\TeX , EndNote e RefMan.
+Baixe a versão BIBTex e copie seu conteúdo para o arquivo bibliografia.bib.
+
+\includegraphics{imagens/imagensSites/books.google.com.br.png}
+
+\includegraphics{imagens/imagensSites/books.google.com.br-referenciaCompleta.png}
+
+\section{Curiosidades LaTeX Úteis}
+
+\subsection{Múltiplas Colunas}
+
+Em muitas situações uma lista itemizada ou numeração contem um número
+muito extenso de itens e seria melhor apresentado em duas ou mais
+colunas. Nestes casos podemos usar o pacote/\emph{package multicol
+}que permite a criação automática de colunas.
+
+Como usar:
+\begin{enumerate}
+\item Primeiro você deve adicionar em \textquotedbl Documento->Configurações-Preâmbulo
+Latex\textquotedbl{} o pacote multicol
+
+\textbackslash usepackage\{multicol\}
+\item A seguir basta iniciar o bloco com multiplas colunas, colocar os itens
+e então finalizar o bloco.
+
+Por exemplo (para duas colunas):
+
+\textbackslash begin\{multicols\}\{2\} 
+
+... o que estiver aqui vai aparecer em duas colunas ...
+
+\textbackslash end\{multicols\}
+\end{enumerate}
+
+\section{Informações Adicionais}
+\begin{itemize}
+\item Manuais do \LyX{} (precisa ler!)
+\item \href{http://chem-e.org/comando-cite-e-citeonline-no-abntex/}{http://chem-e.org/comando-cite-e-citeonline-no-abntex/}
+\item \href{http://win.ua.ac.be/~nschloe/content/bibtex-how-cite-website}{http://win.ua.ac.be/$\sim$nschloe/content/bibtex-how-cite-website}.
+\item \href{http://chem-e.org/comando-apud-e-apudonline-no-abntex/}{http://chem-e.org/comando-apud-e-apudonline-no-abntex/}.
+\item \href{http://en.wikibooks.org/wiki/LaTeX/Bibliography_Management}{http://en.wikibooks.org/wiki/LaTeX/Bibliography\_Management}
+\item .
+\end{itemize}
+%% NOTA:
+% \noindent\bibliographystyle{plain}
+% \bibliography{bibliografia}
+

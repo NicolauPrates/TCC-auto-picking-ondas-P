@@ -1,0 +1,3 @@
+file,manual_pick_us,constant_dataset2_median_us,error_constant_us,error_CNN_A_us,error_CNN_B_us
+R02_axial_02.0_conf_01.0_MPa.psdata,30.41,19.22,-11.190000000000001,1.2802580261230467,1.020527038574219
+R02_axial_40.0_conf_39.0_MPa.psdata,25.86,19.22,-6.640000000000001,-2.8292497253417963,-0.8170328521728507

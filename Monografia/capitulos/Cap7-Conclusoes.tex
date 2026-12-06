@@ -1,0 +1,118 @@
+
+\chapter{Conclusions\index{Conclusions}\label{chap:conclusion}}
+
+\lhead{\thechapter\space - Conclusions}\rhead{\thepage}
+
+This chapter presents the conclusions of the work, its limitations and
+suggestions for future work.
+
+\section{Conclusions\label{sec:conclusions}}
+
+This work developed a one-dimensional convolutional neural network that
+regresses the P-wave arrival time directly from laboratory acoustic-emission
+waveforms, and evaluated it against three classical pickers under a common
+protocol, on 49,213 manually picked waveforms of a triaxial compression test on
+Berea sandstone and on an independent set of records of other materials. The
+main conclusions are the following.
+
+\begin{enumerate}
+    \item \textbf{The network picks the P-wave arrival with a sub-microsecond
+    typical error.} On the test set, the whole-trace model reached an MAE of
+    0.862~$\mu$s, a MedAE of 0.315~$\mu$s and a bias of $+0.04~\mu$s, with 82\%
+    of the picks within 1~$\mu$s of the manual pick --- about 3~mm at the
+    P-wave velocity of Berea sandstone.
+
+    \item \textbf{The gain over the classical pickers is above all a gain in
+    robustness.} The best classical method, the hybrid STA/LTA$\to$AIC, is
+    precise when it works (MedAE of 0.500~$\mu$s) but fails badly on a minority
+    of waveforms (RMSE of 16.6~$\mu$s, against 3.04~$\mu$s for the network). The
+    network had the smaller error on 69.2\% of the test waveforms, reducing the
+    error by 3.92~$\mu$s on average where it won and increasing it by only
+    0.83~$\mu$s where it lost. The classical pickers also showed the failures
+    expected from their principles: the structural delay of STA/LTA (bias of
+    $+3.6~\mu$s) and the sensitivity of AIC to the analysed window.
+
+    \item \textbf{The length of the input window is a matter of cost rather than
+    of accuracy.} On the same subset of test waveforms, the whole trace
+    improved the MAE by only 0.04~$\mu$s (0.794 against 0.833~$\mu$s), at the
+    cost of 84\% more parameters and 3.15 times more training time per epoch.
+
+    \item \textbf{The labels are referred to the trigger of the acquisition
+    system, common to all the channels of an event, and not to the origin time
+    of the source.} Negative picks are therefore compatible with causality: on
+    the channel that triggered the recording, the onset precedes the crossing
+    of the trigger level; on the other channels, the wave may arrive before
+    that crossing. About 1\% of the picks are incompatible with the geometry of
+    the specimen, and records of this kind reappear among the largest errors of
+    the network, in which the network and classical methods agree on an arrival
+    different from the manual pick.
+
+    \item \textbf{On the external dataset, the network located the arrival on
+    new materials, but its precision could not be assessed.} Without any
+    correction, its bias was $-0.006~\mu$s and it never fired on an electrical
+    transient absent from the training data. The external picks, however, span
+    only 0.71~$\mu$s, and a constant predictor outperformed every method. The
+    sensitivity of the architecture to absolute position, which is what makes
+    the localization possible, also means that new data must be placed on the
+    same time reference as the training data. On a second external set, two
+    records of a Berea sandstone sample acquired with the same setup, the
+    network found the arrival in both records, with an MAE of 0.92~$\mu$s when
+    the time shift calibrated on the first external set was applied, without
+    using their labels.
+\end{enumerate}
+
+\section{Limitations}
+
+\begin{itemize}
+    \item The training labels come from a single experiment on a single rock,
+    picked by one group of analysts. The uncertainty of these picks is unknown,
+    so the metrics measure the agreement with the analysts and not necessarily
+    with the true arrivals. The only direct evidence in the data comes from
+    seven duplicated waveforms, picked twice, whose two picks differ by 0.0 to
+    4.7~$\mu$s.
+
+    \item The first external dataset is small (16 waveforms) and its arrivals
+    are concentrated within 0.71~$\mu$s, which does not allow the precision of
+    the model on other materials to be measured. The second has only two
+    records.
+
+    \item Several design choices were fixed by physical reasoning rather than
+    optimized --- the kernel lengths, the amplitude normalization, the threshold
+    of the Huber loss and the data augmentation --- and their individual effect
+    has not been measured.
+
+    \item Each configuration was trained with a single random seed, so the
+    variability of the results between training runs was not measured.
+
+    \item The results cannot be compared directly with those obtained by
+    \citeonline{guo2025} on the same dataset, because the two protocols differ in
+    the position of the input window and in the metrics.
+\end{itemize}
+
+\section{Suggestions for Future Work\index{Future work}\label{sec:future_work}}
+
+\begin{itemize}
+    \item Ablation studies of the choices fixed by design --- normalization by
+    the standard deviation instead of the peak amplitude, training without the
+    random shifts, and the mean squared error instead of the Huber loss ---
+    changing one variable at a time and keeping the same seed and data split.
+
+    \item An estimate of the uncertainty of the manual picks, for instance by
+    having a subset of the waveforms picked again by independent analysts. It
+    would define the realistic lower limit of the error of any automatic picker.
+
+    \item A test on external data with arrivals spread over tens of
+    microseconds, from other rocks and experiments, able to measure the
+    precision of the model outside the training experiment.
+
+    \item Making the model less dependent on the absolute time reference of the
+    records, so that it can be applied to data acquired with other setups
+    without a calibration of the system delay.
+
+    \item Picking the channels of each event jointly. Since they share the
+    trigger, their arrival times are bound by the geometry of the specimen, a
+    constraint that a single-channel picker cannot use.
+
+    \item Extending the method to the shear waves ($S_1$ and $S_2$), whose
+    arrival times are also required in laboratory velocity measurements.
+\end{itemize}

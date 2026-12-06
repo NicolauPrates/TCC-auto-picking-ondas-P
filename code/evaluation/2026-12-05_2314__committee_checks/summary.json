@@ -1,0 +1,65 @@
+{
+  "id": "2026-12-05_2314__committee_checks",
+  "tag": "committee_checks",
+  "start": "2026-12-05T23:14:53",
+  "end": "2026-12-05T23:14:56",
+  "duration_s": 2,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.11.16",
+      "system": "Windows 10"
+    },
+    "DUPLICATES": {
+      "n_waveforms": 49213,
+      "n_duplicate_groups": 7,
+      "n_waveforms_in_groups": 14,
+      "n_unique_waveforms": 49206,
+      "duplicate_ids": "6746=6754; 6747=6755; 6748=6756; 6749=6757; 6750=6758; 6752=6759; 6753=6760",
+      "duplicates_in_test": 0,
+      "groups_across_splits": 2
+    },
+    "PICKS IN THE NOISE RESERVOIR": {
+      "reservoir_samples": 300,
+      "reservoir_end_us": -20.0,
+      "n_picks_in_reservoir": 178,
+      "frac_picks_in_reservoir": 0.0036169304858472357,
+      "n_in_reservoir_train": 133,
+      "frac_in_reservoir_train": 0.0038607797033295595,
+      "n_in_reservoir_validation": 19,
+      "frac_in_reservoir_validation": 0.0025741769407939302,
+      "n_in_reservoir_test": 26,
+      "frac_in_reservoir_test": 0.0035216036841392386
+    },
+    "NAIVE BASELINES, TEST SET": {
+      "CNN whole trace | mae_us": 0.8621578517159392,
+      "CNN whole trace | rmse_us": 3.040151226904178,
+      "CNN whole trace | medae_us": 0.31488776206970215,
+      "CNN whole trace | acc_1us": 0.8206691046999864,
+      "constant = training median (1.30 us) | mae_us": 4.074427742955566,
+      "constant = training median (1.30 us) | rmse_us": 6.130981159026295,
+      "constant = training median (1.30 us) | medae_us": 3.0999999046325684,
+      "constant = training median (1.30 us) | acc_1us": 0.16673438981443858,
+      "constant = training mean (1.41 us) | mae_us": 4.072587982805474,
+      "constant = training mean (1.41 us) | rmse_us": 6.128420164232748,
+      "constant = training mean (1.41 us) | medae_us": 3.088150599630721,
+      "constant = training mean (1.41 us) | acc_1us": 0.16280644724366788,
+      "Hybrid STA/LTA->AIC | mae_us": 3.322700801257212,
+      "Hybrid STA/LTA->AIC | rmse_us": 16.608074265906065,
+      "Hybrid STA/LTA->AIC | medae_us": 0.4999999761581435,
+      "Hybrid STA/LTA->AIC | acc_1us": 0.7220642015440878
+    },
+    "NAIVE BASELINE, DATASET_3": {
+      "constant_us (median of dataset_2 picks)": 19.22,
+      "mae_constant_us": 8.915000000000001,
+      "mae_cnn_A_us": 2.0547538757324215,
+      "mae_cnn_B_us": 0.9187799453735348,
+      "errors_constant_us": "-11.19; -6.64"
+    },
+    "AUGMENTATION FIGURE": {
+      "example_waveform_id": 164,
+      "example_pick_us": 2.299999952316284,
+      "shifts_samples": "+80, -80 (whole); -100, +100 (window)"
+    }
+  }
+}

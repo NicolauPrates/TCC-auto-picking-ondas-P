@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-05_2115__feature_correlation",
+  "tag": "feature_correlation",
+  "start": "2026-12-05T21:15:57",
+  "end": "2026-12-05T21:16:03",
+  "duration_s": 6,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.11.16",
+      "system": "Windows 10"
+    },
+    "DATA": {
+      "n_waveforms": 49213,
+      "noise_window": "first 300 samples (t < -20.0 us)",
+      "spectrum_window": "256 samples from the manual pick, Hann taper",
+      "trigger_channel_rule": "+0.5 V up-crossing within +-0.2 us of t = 0",
+      "frac_trigger_channel": 0.13787007498018816,
+      "median_dom_freq_mhz": 0.234375,
+      "median_snr_db": 24.64157741285384
+    },
+    "PEARSON WITH THE PICK": {
+      "log10_peak_v": -0.16511579106225932,
+      "log10_noise_v": -0.009940268838244313,
+      "snr_db": -0.16508434925326154,
+      "dom_freq_mhz": -0.018899245654639518,
+      "peak_time_us": 0.2724561356793098,
+      "trigger_channel": -0.3135494156859991
+    },
+    "SPEARMAN WITH THE PICK": {
+      "log10_peak_v": -0.2849756766945354,
+      "log10_noise_v": -0.023127293498859277,
+      "snr_db": -0.2773463310217838,
+      "dom_freq_mhz": -0.010041408704073131,
+      "peak_time_us": 0.5644652035190914,
+      "trigger_channel": -0.437152358989659
+    }
+  }
+}

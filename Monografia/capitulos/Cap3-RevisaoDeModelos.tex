@@ -1,0 +1,367 @@
+
+\chapter{Review of Concepts\index{Review of Concepts}\label{chap:concepts}}
+
+\lhead{\thechapter\space - Review of Concepts}\rhead{\thepage}
+
+The literature review presented the works related to this thesis. This chapter
+presents the concepts and models developed by other authors that are used
+throughout the work: the propagation of elastic waves and the role of arrival
+times in laboratory rock physics (Sections~\ref{sec:elastic}
+and~\ref{sec:lab_arrivals}), the convolutional model of a recorded waveform
+(Section~\ref{sec:convolution}), the formulation of the classical pickers used as
+baselines (Section~\ref{sec:classical}) and the building blocks of
+one-dimensional convolutional neural networks (Section~\ref{sec:cnn_1d}). 
+
+\section{Elastic Wave Propagation in Solids}\label{sec:elastic}
+
+The propagation of elastic waves in geological materials is a fundamental topic
+in rock physics and seismology, as it establishes the link between measurable
+wavefields and the intrinsic mechanical properties of rocks \cite{Mavko}.
+Elastic waves arise as solutions of the elastodynamic equations, which describe
+the motion of a continuous elastic medium under internal stresses.
+
+Within the framework of linear elasticity, the equation of motion for a
+homogeneous and isotropic solid can be written as
+
+\begin{equation}\label{eq:motion}
+\rho \frac{\partial^2 \mathbf{u}}{\partial t^2}
+= (\lambda + 2\mu)\,\nabla(\nabla\cdot\mathbf{u}) - \mu\,\nabla\times(\nabla\times\mathbf{u}),
+\end{equation}
+
+\noindent where $\mathbf{u}$ is the displacement vector, $\rho$ is the density of
+the medium, and $\lambda$ and $\mu$ are the Lamé parameters that describe its
+elastic response.
+
+Among the solutions of Equation~\eqref{eq:motion}, this work is concerned with
+the \textbf{compressional (P) wave}, associated with volumetric deformation, in
+which the particle motion is parallel to the direction of propagation. Its
+velocity is
+
+\begin{equation}\label{eq:vp}
+V_{P} = \sqrt{\frac{K + \tfrac{4}{3}\mu}{\rho}},
+\end{equation}
+
+\noindent where $K$ is the bulk modulus and $\mu$ is the shear modulus. The
+P-wave is the fastest mode of propagation in an isotropic solid and, therefore,
+the first to reach a sensor; this is why its arrival, the \textit{first break},
+is the most robust time marker in an acoustic record. The detailed derivation of
+the equations above is presented by \citeonline{achenbach}.
+
+\section{Arrival Times in Laboratory Rock Physics}\label{sec:lab_arrivals}
+
+\subsection{Active Ultrasonic Transmission}
+
+In the classical laboratory measurement of wave velocities, an ultrasonic pulse
+is emitted by a transducer at a known instant and recorded by a receiver on the
+opposite face of the specimen. \citeonline{birch}, for example, determined
+P-wave velocities in rocks at pressures up to 10~kbar by measuring the travel
+time of pulses through the specimens. The velocity follows from
+
+\begin{equation}\label{eq:vp_lab}
+V_{P} = \frac{L}{t_p},
+\end{equation}
+
+\noindent where $L$ is the distance between the transmitting and receiving
+transducers and $t_p$ is the arrival time of the P-wave.
+
+\subsection{Acoustic Emission}
+
+In an acoustic emission (AE) experiment the source is not a transducer but the
+fracture process itself: microcracks that nucleate and grow while the specimen
+is loaded release transient elastic waves, recorded by an array of sensors
+glued to the sample surface \cite{lockner1993}.
+Both the origin time $t_0$ and the source position $\mathbf{x}_0$ are unknown. For
+a homogeneous and isotropic specimen, the P-wave arrival time at sensor $i$,
+located at $\mathbf{x}_i$, is
+
+\begin{equation}\label{eq:ae_arrival}
+t_i = t_0 + \frac{\lVert \mathbf{x}_i - \mathbf{x}_0 \rVert}{V_P},
+\end{equation}
+
+\noindent and locating an event amounts to inverting Equation~\eqref{eq:ae_arrival}
+for $(t_0, \mathbf{x}_0)$ given the picked arrival times at several sensors. The
+recording is usually started by a trigger, when the signal at one of the sensors
+exceeds a threshold, so the arrival times are naturally expressed relative to
+that trigger instant --- which is precisely how the labels of the dataset used
+in this work are defined (Section~\ref{sec:time_origin}).
+
+\subsection{Why Picking Precision Matters}
+
+In both settings, the precise identification of the arrival time, often referred
+to as the \textit{pick}, is crucial. In active transmission, a picking error
+propagates directly into the velocity of Equation~\eqref{eq:vp_lab} and,
+consequently, into the elastic moduli derived from it. In AE, it propagates into
+the location of the event: by Equation~\eqref{eq:ae_arrival}, an error
+$\delta t$ in a single pick corresponds to an error of the order of
+$V_P\,\delta t$ in distance. For P-wave velocities of a few kilometres per
+second, typical of sedimentary rocks \cite{Mavko}, an error of
+$1~\mu\mathrm{s}$ corresponds to a few millimetres --- a significant fraction of
+a laboratory specimen a few centimetres long. This is the physical reason why
+the errors in this work are always reported in microseconds.
+
+Picking methods, whether manual or automatic, are limited by interpreter bias
+and by sensitivity to noise, especially when the onset is emergent rather than
+impulsive. This motivates the search for approaches that remain accurate across
+the large variability of real waveforms.
+
+\section{The Convolutional Nature of Wave Propagation}\label{sec:convolution}
+
+In wave physics, \textit{convolution} describes how an input signal interacts
+with a medium to produce the observed waveform. In both seismic and ultrasonic
+applications, the recorded signal can be modelled as the convolution of the
+\textit{source wavelet} $s$ with the \textit{impulse response} $w$ of the medium
+and of the acquisition chain \cite{yilmaz2001}:
+
+\begin{equation}\label{eq:conv_discrete}
+(s * w)(t) = \sum_{\tau=-\infty}^{\infty} s(t - \tau)\, w(\tau),
+\end{equation}
+
+\noindent or, in continuous form,
+
+\begin{equation}\label{eq:conv_continuous}
+(s * w)(t) = \int_{-\infty}^{\infty} s(t - \tau)\, w(\tau)\, d\tau .
+\end{equation}
+
+This formulation assumes a \textit{linear and time-invariant} (LTI) medium, in
+which identical excitations produce identical responses over time. Real rocks
+deviate from this idealization because of attenuation, anisotropy and
+scattering. Even so, convolution remains a cornerstone concept in seismology and
+petrophysics, underpinning deconvolution and seismic inversion
+\cite{yilmaz2001}.
+
+The same operation is at the heart of the convolutional neural networks
+discussed in Section~\ref{sec:cnn_1d}. A precise remark is in order: the layers
+of a CNN, as implemented in common libraries, compute a cross-correlation ---
+Equation~\eqref{eq:conv_discrete} without the reversal of the kernel. Because the
+kernels are learned from data, the distinction is immaterial: a network that
+needs a flipped kernel simply learns it.
+
+\section{Formulation of the Classical Pickers\index{Classical pickers}\label{sec:classical}}
+
+This section presents the formulation of the three classical pickers used as
+baselines in this work, whose development was reviewed in
+Section~\ref{sec:lit_classical}: STA/LTA, AIC and the hybrid STA/LTA$\to$AIC.
+Table~\ref{tab:classical} summarizes them.
+
+\subsection{STA/LTA}
+
+The short-term average to long-term average ratio compares the mean energy of
+the trace in a short window with the mean energy in a long window
+\cite{allen1978}.
+For a discrete trace $x_k$, using the energy $x_k^2$ as characteristic function
+and windows of $N_s$ and $N_l$ samples ($N_l > N_s$) that end at the current
+sample $n$ (the variant adopted in this work),
+
+\begin{equation}\label{eq:stalta}
+\mathrm{STA}(n) = \frac{1}{N_s}\sum_{k=n-N_s+1}^{n} x_k^2, \qquad
+\mathrm{LTA}(n) = \frac{1}{N_l}\sum_{k=n-N_l+1}^{n} x_k^2, \qquad
+R(n) = \frac{\mathrm{STA}(n)}{\mathrm{LTA}(n)} .
+\end{equation}
+
+\noindent When the wavefront arrives, the short window fills with energy before
+the long one and $R(n)$ rises sharply; the pick is the first sample at which
+$R(n)$ exceeds a threshold $\theta$. Each parameter has a physical reading. The
+short window must be comparable to the period of the arrival, so that the
+short-term average reacts to the first cycles; the long window must be long
+enough to represent the background noise; and the threshold trades missed
+arrivals (too high) against false triggers on noise bursts (too low). The method
+is fast and robust, but it is structurally \textit{biased}: the ratio only
+crosses the threshold after enough energy has entered the short window, so the
+pick tends to lag behind the true onset.
+
+\subsection{Akaike Information Criterion (AIC)}
+
+The AIC picker treats the trace as two stationary segments --- noise before the
+arrival and signal after it --- and searches for the split point that best
+separates them. In the formulation of \citeonline{naoki}, for a trace of $N$
+samples,
+
+\begin{equation}\label{eq:aic}
+\mathrm{AIC}(k) = k \,\log\!\big(\mathrm{var}\{x_{1}, \dots, x_{k}\}\big)
++ (N-k-1)\,\log\!\big(\mathrm{var}\{x_{k+1}, \dots, x_{N}\}\big),
+\end{equation}
+
+\noindent and the pick is the sample $k$ that minimizes $\mathrm{AIC}(k)$. The
+reasoning is that, when $k$ coincides with the onset, each segment is as
+homogeneous as possible: the first contains only noise, with a small variance,
+and the second only signal. Any other split mixes noise and signal in one of the
+segments and increases the criterion. The method needs neither a threshold nor
+a window length and is precise at localizing the onset. In exchange, AIC is fragile when applied to a whole trace: it assumes a
+single transition between two stationary segments, so any transient before the
+arrival, or a decaying wavelet that returns to the noise level, can displace the
+global minimum.
+
+\subsection{Hybrid STA/LTA$\to$AIC}
+
+Because of this fragility, AIC is usually applied only within a window around a
+preliminary estimate of the arrival provided by another method
+(Section~\ref{sec:lit_classical}). In the hybrid STA/LTA$\to$AIC used in this work,
+STA/LTA supplies a coarse estimate and AIC refines it inside a short window
+placed around that estimate (Section~\ref{sec:baselines_method}). The hybrid
+combines the robust detection of STA/LTA with the precise localization of AIC,
+and it is the strongest classical baseline used in this work. Its weakness is
+inherited from the first stage: when STA/LTA triggers on the wrong event, the
+refinement window does not contain the true onset, and AIC cannot recover it.
+
+\begin{table}[H]
+    \caption{The classical pickers used as baselines.}\label{tab:classical}
+    \centering
+    \small
+    \setlength\tabcolsep{4pt}
+    \renewcommand\arraystretch{1.25}
+    \begin{tabular}{p{0.15\textwidth}|p{0.22\textwidth}|p{0.12\textwidth}|p{0.16\textwidth}|p{0.17\textwidth}}
+        \hline
+        \textbf{Method} & \textbf{Characteristic function and decision rule} &
+        \textbf{Free parameters} & \textbf{Strength} & \textbf{Typical failure} \\
+        \hline
+        STA/LTA & ratio of short- to long-window energy (Eq.~\ref{eq:stalta});
+        first sample above $\theta$ & $N_s$, $N_l$, $\theta$ &
+        robust detection, low cost & late pick; triggers on noise bursts or on
+        another event \\
+        \hline
+        AIC & two-segment variance criterion (Eq.~\ref{eq:aic}); global minimum &
+        none, besides the analysed window & precise onset when the window
+        contains a single transition & minimum displaced by other transitions
+        of a long window \\
+        \hline
+        Hybrid\newline STA/LTA$\to$\newline AIC & STA/LTA estimate refined by AIC
+        in a short window & $N_s$, $N_l$, $\theta$ and the window length &
+        robustness of STA/LTA with the precision of AIC & inherits the gross
+        errors of STA/LTA \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\section{One-Dimensional Convolutional Neural Networks}\label{sec:cnn_1d}
+
+A CNN is a composition of layers, each transforming a set of signals (the
+\textit{feature maps}) into another \cite{oshea, albawi}. This section describes
+the layers used in this work and the property that most influences the design of
+a network for arrival-time picking: how each layer treats the position of a
+pattern along the time axis.
+
+\subsection{Convolutional Layers}
+
+A one-dimensional convolutional layer with kernels of length $K$ maps an input
+with $C_{in}$ channels, $x_{c'}(n)$, to an output with $C_{out}$ channels:
+
+\begin{equation}\label{eq:conv_layer}
+y_c(n) = b_c + \sum_{c'=1}^{C_{in}} \sum_{k=0}^{K-1} w_{c,c',k}\; x_{c'}(n+k),
+\qquad c = 1, \dots, C_{out},
+\end{equation}
+
+\noindent where the weights $w$ and biases $b$ are learned. Two properties make
+this layer suited to waveforms. \textit{Local connectivity}: each output depends
+only on $K$ neighbouring samples, matching the local nature of an onset.
+\textit{Weight sharing}: the same kernel is applied at every position, so the
+network learns one detector of a pattern and slides it along the whole trace,
+instead of learning a separate detector for each position. A consequence of
+weight sharing is \textit{translation equivariance}: if the input is delayed by
+$s$ samples, $x'(n) = x(n-s)$, the output is delayed by the same amount,
+$y'(n) = y(n-s)$ (apart from border effects). A delayed onset produces a
+delayed response --- exactly the behaviour required to locate it in time.
+
+\subsection{Activation Function}
+
+Non-linearity is introduced by an activation function applied element-wise. The
+rectified linear unit (ReLU) \cite{nair2010},
+
+\begin{equation}\label{eq:relu}
+f(z) = \max(0, z),
+\end{equation}
+
+\noindent is cheap to compute and does not saturate for positive inputs, which
+eases the propagation of gradients in deep networks. Applied to an oscillatory
+signal, it performs a half-wave rectification.
+
+\subsection{Pooling Layers}
+
+Max pooling with a factor $p$ reduces the length of each feature map by keeping
+the largest value in each block of $p$ samples:
+
+\begin{equation}\label{eq:maxpool}
+z(n) = \max_{0 \le j < p} \, y(pn + j).
+\end{equation}
+
+\noindent Pooling enlarges the receptive field of the following layers and
+reduces the computational cost. It preserves translation equivariance at a
+coarser resolution: a delay of $s$ samples at the input becomes a delay of about
+$s/p$ samples at the output. Combined with the ReLU, max pooling behaves as a
+local energy detector, answering whether a strong response occurred anywhere in
+the block.
+
+\subsection{Batch Normalization and Dropout}
+
+Batch normalization \cite{ioffe2015} standardizes
+each channel using the statistics of the current mini-batch and then rescales
+it with learned parameters $\gamma$ and $\beta$:
+
+\begin{equation}\label{eq:bn}
+\hat{y} = \gamma \, \frac{y - \mu_{\mathcal{B}}}{\sqrt{\sigma^2_{\mathcal{B}} + \epsilon}} + \beta ,
+\end{equation}
+
+\noindent where $\mu_{\mathcal{B}}$ and $\sigma^2_{\mathcal{B}}$ are the mean and
+variance over the mini-batch and $\epsilon$ is a small constant. It stabilizes
+training and allows larger learning rates. Dropout
+\cite{srivastava2014} randomly sets a fraction of the
+units to zero during training, which discourages co-adaptation of units and
+reduces overfitting.
+
+\subsection{From Feature Maps to an Output: Invariance versus Equivariance}
+
+After the convolutional stages, the feature maps must be turned into the final
+prediction. A common choice in classification networks is \textit{global
+average pooling} (GAP) \cite{lin2014},
+which replaces each feature map by its mean,
+
+\begin{equation}\label{eq:gap}
+g_c = \frac{1}{L}\sum_{n=1}^{L} y_c(n).
+\end{equation}
+
+\noindent GAP is \textit{translation invariant}: delaying the input does not
+change $g_c$. This is desirable when the question is \textit{whether} a pattern
+is present, as in image classification. It is unsuitable when the question is
+\textit{when} the pattern occurs: by construction it discards the temporal
+position, which is precisely the quantity to be estimated in arrival-time
+picking. The alternative is to \textit{flatten} the feature maps into a single
+vector and pass it to fully connected (dense) layers. Each element of the
+flattened vector is anchored to a specific time position, so the dense layers
+can read where along the trace the relevant activations occurred. This
+distinction is central to the architecture proposed in Chapter~\ref{chap:development}.
+
+\subsection{Loss Functions for Regression}
+
+Training a regression network consists of minimizing a loss between the
+predictions $\hat{y}_i$ and the labels $y_i$. The mean squared error,
+
+\begin{equation}\label{eq:mse}
+\mathcal{L}_{\mathrm{MSE}} = \frac{1}{N}\sum_{i=1}^{N} (y_i - \hat{y}_i)^2 ,
+\end{equation}
+
+\noindent is the most common choice, but its gradient grows linearly with the
+error, so a few large errors --- for instance, grossly wrong labels --- can
+dominate the training. The Huber loss
+\cite{huber1964} is quadratic for small errors and linear for
+large ones. For an error $e = y - \hat{y}$ and a threshold $\delta$,
+
+\begin{equation}\label{eq:huber}
+\mathcal{L}_{\delta}(e) =
+\begin{cases}
+  \tfrac{1}{2}\, e^2, & |e| \le \delta,\\[4pt]
+  \delta \left(|e| - \tfrac{1}{2}\delta\right), & |e| > \delta .
+\end{cases}
+\end{equation}
+
+\noindent It keeps the fine sensitivity of the squared error near zero while
+bounding the influence of each outlier.
+
+\subsection{Optimization}
+
+The weights are adjusted by gradient-based optimization. The Adam optimizer
+\cite{kingma2015} maintains running estimates of the
+first and second moments of the gradients and uses them to give each parameter
+its own adaptive step size, which makes it robust to the different gradient
+scales of different layers. To avoid overfitting, training is usually monitored
+on a validation set and stopped when the validation error stops improving
+(\textit{early stopping}).
+

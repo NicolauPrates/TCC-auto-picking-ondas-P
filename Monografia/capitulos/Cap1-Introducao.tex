@@ -1,0 +1,147 @@
+
+\chapter{Introduction\index{Introduction}\label{chap:introduction}}
+
+\lhead{\thechapter\space - Introduction}\rhead{}\pagenumbering{arabic}
+
+This work develops a one-dimensional convolutional neural network that picks the
+arrival time of the compressional (P) wave in laboratory acoustic-emission
+waveforms, trains it on 49,213 manually picked waveforms of a triaxial
+compression test on Berea sandstone, and compares it with three classical
+automatic pickers under the same protocol. It also examines the time origin of
+the labels of the dataset and tests the trained network on records of other
+materials, acquired with an active ultrasonic transmission setup.
+
+\section{Scope of the Problem\index{Scope of the Problem}\label{sec:scope}}
+
+The propagation of elastic waves through rocks is one of the main sources of
+information in rock physics: velocities, attenuation and arrival times recorded
+in the laboratory are linked to porosity, lithology, fluid content and the
+elastic moduli of the rock \cite{Mavko}. Among these observables, the
+\textit{arrival time} of the compressional wave (P-wave) is the most basic and
+the most widely used, because nearly every quantity derived from an acoustic
+record depends on knowing exactly when the wave reached the sensor.
+
+A particularly demanding application is the monitoring of \textit{acoustic
+emission} (AE) during laboratory rock-deformation tests. As a specimen is loaded
+towards failure, the growth of microcracks releases transient elastic waves that
+are recorded by an array of piezoelectric sensors attached to the sample
+\cite{lockner1993}.
+Unlike active ultrasonic transmission, in which the source is a transducer fired
+at a known instant, in AE the source is the fracture itself: its time and
+position are unknown, and must be recovered from the arrival times of the waves
+at the different sensors. The quality of every subsequent analysis --- event
+location, imaging of the fracture process, velocity models --- is therefore
+bounded by the quality of the arrival-time picks.
+
+Determining the arrival time, a task known as \textit{picking}, is traditionally
+performed manually by an analyst who inspects each waveform and marks the onset
+of the first arrival. Although effective for small datasets, manual picking
+becomes impractical at the scale of AE experiments: a single triaxial test can
+produce tens of thousands of waveforms --- the dataset used in this work alone
+contains 49,213 manually picked traces from one experiment, whose picking took
+its authors about 160~hours \cite{guo2025}. Manual picking is
+also subject to fatigue, interpretation bias and limited reproducibility, since
+different analysts, or the same analyst on different days, may place the onset
+of an emergent arrival at different samples.
+
+Automatic pickers based on classical signal processing, such as the short-term
+average to long-term average ratio (STA/LTA) \cite{allen1978, withers} and the
+Akaike Information Criterion (AIC) \cite{naoki}, have been used for decades. They
+are fast and require no training, but they depend on parameters that must be
+calibrated for each dataset, and their accuracy degrades in the presence of
+noise, emergent onsets and transients unrelated to the wave of interest. In
+seismology, deep convolutional neural networks (CNNs) trained on large sets of
+analyst-labelled waveforms have been shown to pick arrival times with an
+accuracy comparable to that of human experts \cite{zhu, ross}, and networks of
+the same family have more recently been applied to laboratory AE
+\cite{king2021, guo2021aenet, li2022multinet, ding2023, guo2025}.
+\citeonline{guo2025}, in particular, trained a picker derived from PhaseNet on the
+same dataset used in this work, with emphasis on the minimum number of manually
+picked waveforms needed for training.
+
+The present work addresses complementary questions. How does a network that
+regresses the arrival time directly, from an input window that does not depend
+on the manual pick, compare with the classical pickers when all methods are
+calibrated and evaluated under the same protocol and judged by the same set of
+error metrics? What does the length of the input window cost and gain? And can
+a model trained on a single laboratory experiment locate the arrival in records
+of other materials, acquired with a different setup?
+
+Automation of this step not only accelerates data processing but also makes the
+results consistent and reproducible, allowing researchers to dedicate more time
+to interpretation and modelling rather than to repetitive marking.
+
+This work is restricted to the arrival time of the compressional wave (P-wave).
+The picking of shear waves ($S_1$ and $S_2$), which is also required in
+laboratory velocity measurements, is outside the scope of this study and is
+discussed as a natural extension in Chapter~\ref{chap:conclusion}.
+
+\section{Objectives\index{Objectives}\label{sec:objectives}}
+
+The main objective of this work is to develop, implement and evaluate a
+one-dimensional convolutional neural network (1-D CNN) that predicts the arrival
+time of the P-wave directly from raw laboratory acoustic-emission waveforms,
+to assist the analyst and reduce the amount of manual picking.
+
+The specific objectives are:
+
+\begin{itemize}
+  \item to build a reproducible data pipeline for 49,213 manually labelled AE
+        waveforms recorded during a triaxial compression test on Berea sandstone;
+  \item to design a 1-D CNN architecture suited to arrival-time regression,
+        justifying each design choice by the physics of the problem;
+  \item to compare the network against classical automatic pickers (STA/LTA,
+        AIC and a hybrid of both), calibrated and evaluated under the same
+        protocol as the network;
+  \item to assess how the length of the input window affects accuracy and
+        computational cost;
+  \item to evaluate the trained model on an independent set of waveforms
+        acquired on different materials and with a different experimental
+        setup, as a test of generalization.
+\end{itemize}
+
+By achieving these goals, this work aims to contribute a validated tool for
+rock physics laboratories and to measure, rather than assume, the benefit of
+deep learning over established picking methods.
+
+The originality of the work lies in four of its features: the arrival time is
+regressed directly from an input window whose position does not depend on the
+manual pick; the network is compared with three classical pickers calibrated and
+evaluated under the same protocol and judged by a complete set of error metrics;
+the time origin of the labels of the public dataset is established from the raw
+waveforms, which explains its negative arrival times; and the trained network is
+tested on records of other materials, acquired with a different setup.
+
+\section{Organization of the Document\index{Organization of the Document}\label{sec:organization}}
+
+This document is organized as follows.
+
+In Chapter~\ref{chap:literature}, ``Literature Review'', the technical and
+scientific works directly related to this thesis are reviewed --- the classical
+automatic pickers and the deep-learning pickers developed in seismology and
+adapted to laboratory acoustic emission --- followed by a critique of these
+works that motivates the present study.
+
+In Chapter~\ref{chap:concepts}, ``Review of Concepts'', the concepts and models
+developed by other authors and used throughout the work are presented: elastic
+wave propagation, arrival times in laboratory rock physics, the convolutional
+model of a waveform, the formulation of the classical pickers and the building
+blocks of one-dimensional convolutional neural networks. Readers familiar with
+these topics may skip this chapter.
+
+In Chapter~\ref{chap:methodology}, ``Methodology'', the instruments, the training
+and external datasets, the experiments and the metrics used to evaluate the
+results are described.
+
+In Chapter~\ref{chap:development}, ``Development'', what was developed in this
+work is presented: the analysis of the time origin of the labels, the
+preprocessing pipeline, the architecture and training of the network and the
+implementation of the classical baselines.
+
+In Chapter~\ref{chap:results}, ``Results and Analyses'', the results are
+presented and analysed: the performance on the test set, the comparison with the
+classical pickers, the evidence of overfitting, the effect of the input window,
+the largest errors and the evaluation on the external dataset.
+
+In Chapter~\ref{chap:conclusion}, ``Conclusions'', the conclusions and the
+limitations of the work are summarized, and future developments are proposed.

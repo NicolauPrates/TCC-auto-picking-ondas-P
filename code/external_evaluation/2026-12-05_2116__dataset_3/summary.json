@@ -1,0 +1,92 @@
+{
+  "id": "2026-12-05_2116__dataset_3",
+  "tag": "dataset_3",
+  "start": "2026-12-05T21:16:55",
+  "end": "2026-12-05T21:16:55",
+  "duration_s": 0,
+  "status": "completed",
+  "sections": {
+    "ENVIRONMENT": {
+      "python": "3.11.16",
+      "system": "Windows 10"
+    },
+    "EXTERNAL SET": {
+      "directory": "dataset_3",
+      "n_traces": 2,
+      "samples": "R02 = Berea sandstone (L 70.0 mm, D 38.06 mm)",
+      "format": "PicoScope .psdata, channel A (signal), 2006 samples at 0.1 us",
+      "picks_us": "30.41, 25.86",
+      "fabricated_grid_fraction": 0.2
+    },
+    "MODEL": {
+      "run": "2026-07-30_1936__full_trace",
+      "crop_start_us": null,
+      "crop_end_us": null,
+      "normalization": "peak",
+      "source_test_mae_us": 0.8621578517159392
+    },
+    "CONFIGURATIONS": {
+      "A": "direct, delta = 0",
+      "B": "delta calibrated on dataset_2 (not on these labels)",
+      "delta_us": 17.82,
+      "classical_guard_us": 5.0,
+      "classical_parameters": "sta=2.0 lta=20.0 thr=5.0 refine=20.0"
+    },
+    "CHANNELS R02 ax 2 / cf 1 MPa": {
+      "rms_after_over_quiet": 24.161543261102548,
+      "channel_B_mean_V": 5.000850426223627,
+      "channel_A_range_V": 0.2,
+      "transient_peak_V": 0.2,
+      "signal_peak_V": 0.08985869930112614,
+      "transient_over_signal_peak": 2.225716614590409,
+      "transient_at_full_scale": true
+    },
+    "CHANNELS R02 ax 40 / cf 39 MPa": {
+      "rms_after_over_quiet": 62.894818458058296,
+      "channel_B_mean_V": 5.001618386874054,
+      "channel_A_range_V": 5.0,
+      "transient_peak_V": 0.23834955900753807,
+      "signal_peak_V": 1.4246040223395489,
+      "transient_over_signal_peak": 0.16730934018851756,
+      "transient_at_full_scale": false
+    },
+    "PICKS R02 ax 2 / cf 1 MPa": {
+      "manual_pick_us": 30.41,
+      "CNN A (direct)_us": 31.690258026123047,
+      "error_CNN A (direct)_us": 1.2802580261230467,
+      "CNN B (corrected)_us": 31.43052703857422,
+      "error_CNN B (corrected)_us": 1.020527038574219,
+      "STA/LTA_us": 31.501205000000002,
+      "error_STA/LTA_us": 1.0912050000000022,
+      "AIC_us": 120.20120500000002,
+      "error_AIC_us": 89.79120500000002,
+      "Hybrid_us": 31.001205000000002,
+      "error_Hybrid_us": 0.5912050000000022
+    },
+    "PICKS R02 ax 40 / cf 39 MPa": {
+      "manual_pick_us": 25.86,
+      "CNN A (direct)_us": 23.030750274658203,
+      "error_CNN A (direct)_us": -2.8292497253417963,
+      "CNN B (corrected)_us": 25.04296714782715,
+      "error_CNN B (corrected)_us": -0.8170328521728507,
+      "STA/LTA_us": 26.021601,
+      "error_STA/LTA_us": 0.161601000000001,
+      "AIC_us": 87.621601,
+      "error_AIC_us": 61.761601,
+      "Hybrid_us": 26.021601,
+      "error_Hybrid_us": 0.161601000000001
+    },
+    "OVER THE TWO RECORDS": {
+      "CNN A (direct) mae_us": 2.0547538757324215,
+      "CNN B (corrected) mae_us": 0.9187799453735348,
+      "STA/LTA mae_us": 0.6264030000000016,
+      "AIC mae_us": 75.77640300000002,
+      "Hybrid mae_us": 0.3764030000000016,
+      "CNN A (direct) bias_us": -0.7744958496093748,
+      "CNN B (corrected) bias_us": 0.10174709320068409,
+      "STA/LTA bias_us": 0.6264030000000016,
+      "AIC bias_us": 75.77640300000002,
+      "Hybrid bias_us": 0.3764030000000016
+    }
+  }
+}

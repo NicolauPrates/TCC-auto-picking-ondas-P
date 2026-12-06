@@ -1,0 +1,138 @@
+
+\chapter{Literature Review\index{Literature Review}\label{chap:literature}}
+
+\lhead{\thechapter\space - Literature Review}\rhead{\thepage}
+
+This chapter reviews the technical and scientific works directly related to this
+thesis: the classical automatic pickers (Section~\ref{sec:lit_classical}) and the
+deep-learning pickers developed in seismology and adapted to laboratory acoustic
+emission (Section~\ref{sec:dl_picking}), followed by a critique of these works
+that motivates the present study (Section~\ref{sec:critique}). The physical and
+mathematical concepts on which the methods rely are presented in
+Chapter~\ref{chap:concepts}.
+
+\section{Classical Automatic Pickers\index{Classical pickers}\label{sec:lit_classical}}
+
+Automated detection of wave arrivals has long been a challenge in geophysics.
+Early approaches rely on a \textit{characteristic function} of the trace --- a
+quantity that changes abruptly when the wave arrives --- followed by a decision
+rule. These methods are straightforward to implement and computationally cheap,
+but often require case-specific calibration, and their performance deteriorates
+in the presence of strong noise, emergent onsets or transients unrelated to the
+wave of interest. In a review of picking methods for microseismic data,
+\citeonline{akram2016} classify them into single-level, hybrid and multilevel
+methods. Three of them are used as baselines in this work: two single-level
+pickers, STA/LTA and AIC, and a hybrid of both. Their formulation is presented in
+Section~\ref{sec:classical} and summarized in Table~\ref{tab:classical}.
+
+STA/LTA-type detectors have been used for the automatic detection and timing of
+seismic arrivals since the work of \citeonline{allen1978}, who developed a
+program for the detection and timing of earthquakes on single traces.
+\citeonline{withers} compared the STA/LTA with other trigger algorithms --- based
+on the Z-statistic, on frequency transients and on polarization --- for automated
+global phase detection, and found that an STA/LTA with window lengths adapted to
+the spectral content of the seismogram best met the requirements of their system.
+
+The AIC picker, in the formulation of \citeonline{naoki}, locates the onset
+directly on the waveform, without a threshold. \citeonline{kurz2005} adapted
+AIC-based onset picking to acoustic emissions and to ultrasonic signals in
+concrete, and \citeonline{guo2025} used the AIC picker as the classical reference
+for a deep-learning picker trained on the dataset used in this work. Because AIC
+assumes a single transition in the analysed window, it is usually applied in a
+window around a preliminary estimate of the arrival: AIC pickers have been
+combined with STA/LTA detectors \cite{sleeman1999} and with a multiscale wavelet
+analysis that selects the window in which the AIC picker is applied
+\cite{zhang2003}. \citeonline{akram2016}, reviewing picking methods for
+microseismic data, classify such two-stage schemes as hybrid methods, as opposed
+to single-level and multilevel ones.
+
+Variants based on energy ratios and outlier detection have also been proposed
+for first-arrival picking \cite{ziyu}. Machine learning entered the problem
+before deep learning: \citeonline{gentili2006}, for instance, picked P and S
+onsets with neural trees and reported a better performance than STA/LTA,
+especially at low signal-to-noise ratios. The deep networks discussed next go
+one step further and learn their internal representation directly from the
+waveform \cite{lecun}.
+
+\section{Deep Learning for Arrival-Time Picking}\label{sec:dl_picking}
+
+Deep learning models learn representations directly from raw data, removing the
+need for handcrafted features \cite{lecun}. Convolutional neural networks, first
+developed for image recognition, adapt naturally to one-dimensional signals
+such as seismograms, and have become a standard tool for phase picking.
+
+\citeonline{zhu} proposed PhaseNet, a deep neural network that receives
+three-component seismic waveforms and outputs probability distributions of P
+arrivals, S arrivals and noise along the time axis; the arrival times are read
+from the peaks of these distributions. Trained on more than 700,000
+analyst-labelled waveforms from the Northern California Earthquake Data Center,
+it achieved higher picking accuracy and recall than existing methods.
+\citeonline{ross} trained convolutional neural networks directly on seismograms
+to measure P-wave arrival times and first-motion polarities, using 18.2 million
+manually picked seismograms from Southern California; on 1.2 million independent
+seismograms, the differences between automatic and manual picks had a standard
+deviation of 0.023~s.
+
+These works illustrate the two usual formulations of the problem: a
+\textit{per-sample} output, in which the network estimates for each time sample
+the probability of being the arrival, and a \textit{direct regression}, in
+which the network outputs the arrival time itself. This work adopts the second,
+which yields one number per trace and allows errors to be measured directly in
+physical units.
+
+Machine learning has also been increasingly adopted in microseismic monitoring,
+for event detection, location and characterization \cite{anikiev}. Laboratory AE
+shares the passive-source nature of microseismicity, but at a scale of
+centimetres and microseconds instead of kilometres and seconds, and neural
+pickers have been adapted to it as well. \citeonline{king2021} picked AE
+waveforms from rock-deformation experiments with time-delay neural networks.
+\citeonline{guo2021aenet} proposed AEnet, a CNN that classifies each sample of a
+laboratory AE waveform as noise or signal, after which the arrival time is
+obtained by curve fitting and clustering. \citeonline{li2022multinet} combined a
+CNN that detects events in multichannel waveform images with a fully
+convolutional network that picks the P-wave arrival on each channel, and
+\citeonline{ding2023} adapted PhaseNet to AE recorded during the triaxial
+compression of a Berea sandstone, training it on about 3,500 manually checked
+waveforms.
+
+The work closest to this one is that of \citeonline{guo2025}, who compiled the
+dataset used here (Section~\ref{sec:dataset}) and trained AE-PNet, a modified
+PhaseNet that outputs, for each sample of a 55~$\mu$s slice of the waveform, the
+probability of the P-wave arrival. Their study focused on the minimum number of
+manually picked waveforms needed for training, which they found to be 1,500, and
+showed that AE-PNet outperforms the AIC picker, especially on waveforms with a
+low signal-to-noise ratio.
+
+\section{Critique of Existing Works\index{Critique of existing works}\label{sec:critique}}
+
+The works reviewed in this chapter lead to three observations that motivate this
+thesis.
+
+Classical pickers are fast and require no training, but each of them relies on an
+assumption that real records do not always satisfy: STA/LTA reacts only after
+energy has accumulated in its short window, and AIC assumes a single transition
+between two stationary segments, so that its result depends on the window in
+which it is applied. Two-stage schemes reduce this dependence but inherit the
+errors of their first stage. Whether a learned picker is worth its cost in a
+laboratory AE dataset depends on how often these failures occur and on how large
+they are, which can only be measured if every method is calibrated and evaluated
+under the same protocol.
+
+Among the deep-learning pickers for laboratory AE, the one trained on the
+dataset used here \cite{guo2025} differs from the present work in two features
+of its protocol. First, each input slice was cut around the manual pick, 30~$\mu$s
+before and 25~$\mu$s after it, with random shifts applied to the training
+slices; in this work the input is either the whole record or a window fixed
+relative to the trigger, so that its position does not depend on the label.
+Second, their performance was measured mainly by the F1 score, counting as
+correct the picks within 1~$\mu$s of the manual one, whereas this work reports
+the distribution of the errors in microseconds through several complementary
+metrics (Section~\ref{sec:metrics}) and compares the network with three
+classical pickers calibrated under the same protocol.
+
+Finally, a picker trained on one experiment is useful to other laboratories only
+if it can be applied to records acquired with other equipment, materials and time
+references. This work therefore also tests the trained network on an independent
+set of active-transmission records (Section~\ref{sec:external_data}). The
+objectives that follow from these observations are stated in
+Section~\ref{sec:objectives}.

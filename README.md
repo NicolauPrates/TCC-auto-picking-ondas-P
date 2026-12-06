@@ -1,10 +1,10 @@
-# AUTOMATIC TRAVEL-TIME PICKING USING CONVOLUTIONAL NEURAL NETWORKS
+# AUTOMATIC P-WAVE ARRIVAL-TIME PICKING USING CONVOLUTIONAL NEURAL NETWORKS
 
 Undergraduate thesis in **Petroleum Engineering**.
 
 A convolutional neural network (1-D CNN) that automatically marks the arrival
-time of the compressional wave (P-wave) on laboratory acoustic traces, replacing
-manual marking. The dataset holds **49,213 hand-labelled traces**, sampled at
+time of the compressional wave (P-wave) on laboratory acoustic traces, to assist
+and reduce manual picking. The dataset holds **49,213 hand-labelled traces**, sampled at
 10 MHz.
 
 The work also compares the network against three classical picking methods
@@ -28,19 +28,52 @@ TCC/
     run_logger.py        stores each run in its own folder, never overwriting
     external_data.py     reads and aligns external datasets
     eval_external.py     generalization test on dataset_2
+    eval_dataset3.py     external test on dataset_3 (2 records)
     evaluate_splits.py   every metric on train, test and external, CNN vs. classical
     label_checks.py      checks on the time origin (trigger) of the labels
+    feature_correlation.py  correlation between 7 waveform attributes and the pick
+    committee_checks.py  duplicates, naive baselines, augmentation figure
+    thesis_figures.py    thesis figures, drawn from saved results only
     Manual_pickings.csv  the labels (hand-marked arrival times)
     dataset/             49,213 CSVs — download from "Releases" (see below)
-    dataset_2/           16 external traces (different material)
+    dataset_2/           labels of 16 external traces (waveforms not distributed)
+    dataset_3/           labels of 2 external traces (waveforms not distributed)
     cache/               generated automatically on the 1st run (not shipped)
     runs/                results of every training run performed
     external_evaluation/ results of the external test
     evaluation/          train / test / external metrics, CNN vs. classical
 
-  references/            papers (PDFs) and reading notes
+  references/            reading notes on the papers
   text/                  drafts of the thesis sections
+  Monografia/            LaTeX sources of the thesis and the revised PDF
+                         (TCC_Monografia_revisada.pdf)
 ```
+
+---
+
+## Data sources
+
+The training waveforms and their manual picks come from the Stanford Acoustic
+Emission data set, released under the CC BY 4.0 licence:
+
+- Guo, T. Y., Vanorio, T., Ding, J. (2024). *Stanford Acoustic Emission Data
+  set_waveforms*. Stanford Digital Repository. doi:10.25740/zq638ms9681
+- Guo, T. Y., Vanorio, T., Ding, J. (2024). *Stanford Acoustic Emission Data
+  set* (manual P-wave picks). Stanford Digital Repository.
+  doi:10.25740/mz374gr4108
+
+The same data are described in Guo, Vanorio and Ding (2025), *A Deep-Learning
+P-Wave Arrival Picker for Laboratory Acoustic Emissions: Model Training and Its
+Performance*, Rock Mechanics and Rock Engineering 58(3):3073-3091,
+doi:10.1007/s00603-024-04296-5. The `dataset.zip` of the Releases tab holds the
+copy used in this work, received from the first author: one CSV per trace,
+49,213 traces (the repository lists 49,212).
+
+The external records (`dataset_2`, `dataset_3`) come from a laboratory research
+project and are not distributed. The repository keeps their manual picks
+(`labels.csv`) and every result and figure obtained from them, under
+`code/external_evaluation/`, but `eval_external.py` and `eval_dataset3.py`
+cannot be re-run without the waveforms.
 
 ---
 
